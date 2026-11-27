@@ -3,7 +3,6 @@
 // التطبيق عربي RTL بالكامل، ويعمل دون إنترنت.
 // ملء الشاشة (edge-to-edge): خلفية التطبيق تمتد لآخر الشاشة فوق
 // وتحت، وأشرطة النظام شفافة، والمحتوى داخل SafeArea.
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -62,27 +61,13 @@ class KahrabaApp extends StatelessWidget {
           theme: buildTheme(dark: false),
           darkTheme: buildTheme(dark: true),
           themeMode: state.darkMode ? ThemeMode.dark : ThemeMode.light,
-          // الويب فقط: في الشاشات الواسعة (ديسكتوب/تابلت) قيّد عرض
-          // المحتوى بعمود في المنتصف ليبقى شكل التطبيق كالهاتف دون تمدد
-          // أو قص. على الهواتف والتطبيق الأصلي لا يتغير شيء.
+          // الويب: يعرض التطبيق بعرض الشاشة الكامل كما على الهاتف —
+          // (أُزيل قيد العرض 720px في v1.1.3 لأنه كان يمنع رسم الواجهة
+          // على شاشات الديسكتوب العريضة فيعارض HTML renderer).
           builder: (context, child) {
-            final Widget app = Directionality(
+            return Directionality(
               textDirection: TextDirection.rtl,
               child: child!,
-            );
-            if (!kIsWeb) return app;
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                if (constraints.maxWidth <= 720) return app;
-                return Container(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 720),
-                    child: app,
-                  ),
-                );
-              },
             );
           },
           home: SplashScreen(state: state),
