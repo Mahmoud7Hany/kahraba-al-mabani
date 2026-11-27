@@ -3,7 +3,7 @@
 name: kahraba_al_mabani
 description: "موسوعة مصرية تعليمية في كهرباء المباني — من الصفر للاحتراف. تعمل دون إنترنت."
 publish_to: 'none'
-version: 1.1.1+3
+version: 1.1.2+4
 
 environment:
   sdk: ^3.5.4
@@ -16,8 +16,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   # shared_preferences: حفظ الإعدادات والتقدم والعلامات محلياً.
   shared_preferences: ^2.3.2
-  # google_fonts: خط Cairo للعناوين و IBM Plex Sans Arabic للنصوص.
-  google_fonts: ^6.2.1
+  # الخطوط مضمّنة محلياً في assets/fonts (Cairo) حتى يعمل التطبيق
+  # دون إنترنت تماماً — لا تُنزَّل أي خطوط وقت التشغيل.
 
 dev_dependencies:
   flutter_test:
@@ -30,3 +30,16 @@ flutter:
   assets:
     - assets/content/
     - assets/images/app-icon.png
+
+  # خط Cairo مضمّن محلياً بكل الأوزان المستخدمة — يعمل دون إنترنت.
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Cairo-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Cairo-Bold.ttf
+          weight: 700

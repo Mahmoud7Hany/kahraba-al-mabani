@@ -5,7 +5,6 @@
 // (AppBar، شريط التنقل، البطاقات، القارئ، الجداول، التنبيهات،
 // الحاسبات، النوافذ المنبثقة) حتى يبقى كل نص مقروءاً بتباين كافٍ.
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// ألوان الهوية الثابتة في كل الشاشات.
 class AppColors {
@@ -64,8 +63,8 @@ class AppColors {
       adaptive(context, light, dark);
 }
 
-/// يبني ثيم Material 3 فاتحاً أو غامقاً مع خط Cairo للعناوين
-/// و IBM Plex Sans Arabic للنصوص (مع رجوع لخط النظام دون إنترنت).
+/// يبني ثيم Material 3 فاتحاً أو غامقاً مع خط Cairo المضمّن محلياً
+/// لكل النصوص والعناوين — يعمل دون إنترنت تماماً.
 ThemeData buildTheme({required bool dark}) {
   final base = dark
       ? ThemeData.dark(useMaterial3: true)
@@ -88,13 +87,14 @@ ThemeData buildTheme({required bool dark}) {
           secondary: AppColors.amber,
           error: AppColors.danger,
         );
-  final textTheme = GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme);
-  final headings = GoogleFonts.cairoTextTheme(textTheme).apply(
-    bodyColor:
-        dark ? AppColors.darkText : const Color(0xFF1A1A1A),
-    displayColor:
-        dark ? AppColors.darkText : const Color(0xFF1A1A1A),
+  // خط Cairo مضمّن محلياً (pubspec) — لا يُنزَّل من الإنترنت،
+  // فيعمل التطبيق كاملاً دون إنترنت بما فيه التطبيق المثبّت PWA.
+  final textTheme = base.textTheme.apply(
+    fontFamily: 'Cairo',
+    bodyColor: dark ? AppColors.darkText : const Color(0xFF1A1A1A),
+    displayColor: dark ? AppColors.darkText : const Color(0xFF1A1A1A),
   );
+  final headings = textTheme;
   return base.copyWith(
     colorScheme: colorScheme,
     scaffoldBackgroundColor:
