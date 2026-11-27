@@ -1,0 +1,339 @@
+// jobs.dart — منطق «بدء شغل جديد» (دوال نقية قابلة للاختبار)
+// المستخدم يختار هيعمل إيه، والتطبيق يعمل له خطة مرتبة يمشي عليها
+// بالترتيب لحد التسليم، زي ما اتفق مع الزبون. الخطة تتحفظ
+// (SharedPreferences) عشان يرجع للشغلانة ويكملها.
+// الاتفاق والسعر من قسم المحاسبة يدخلوا في الخطة تلقائياً.
+import 'dart:convert';
+
+/// أنواع الشغلانات في «بدء شغل جديد».
+class JobTypeInfo {
+  const JobTypeInfo({
+    required this.id,
+    required this.title,
+    required this.desc,
+    required this.defaultDays,
+  });
+  final String id;
+  final String title;
+  final String desc;
+
+  /// المدة التقديرية الافتراضية بالأيام.
+  final int defaultDays;
+}
+
+/// الأنواع المتاحة.
+const List<JobTypeInfo> jobTypes = <JobTypeInfo>[
+  JobTypeInfo(
+    id: 'found-apt',
+    title: 'تأسيس شقة',
+    desc: 'تأسيس شقة سكنية من الصفر حتى التسليم.',
+    defaultDays: 7,
+  ),
+  JobTypeInfo(
+    id: 'found-house',
+    title: 'تأسيس بيت',
+    desc: 'تأسيس بيت بأدوار وصواعد ولوحات فرعية.',
+    defaultDays: 14,
+  ),
+  JobTypeInfo(
+    id: 'finish',
+    title: 'تشطيب',
+    desc: 'تشطيب بعد التأسيس: مفاتيح وبرايز ولمبات ولوحة.',
+    defaultDays: 3,
+  ),
+  JobTypeInfo(
+    id: 'maint',
+    title: 'صيانة',
+    desc: 'صيانة وإصلاح عطل أو تحديث دائرة موجودة.',
+    defaultDays: 1,
+  ),
+  JobTypeInfo(
+    id: 'panel',
+    title: 'تركيب لوحة',
+    desc: 'تركيب أو تغيير لوحة توزيع وقواطعها.',
+    defaultDays: 2,
+  ),
+  JobTypeInfo(
+    id: 'circuits',
+    title: 'إضافة دوائر',
+    desc: 'إضافة دوائر جديدة (تكييف، سخان، برايز) للوحة موجودة.',
+    defaultDays: 2,
+  ),
+];
+
+/// مرحلة واحدة في خطة الشغلانة.
+class JobStage {
+  const JobStage({required this.title, required this.details});
+  final String title;
+  final String details;
+}
+
+/// قائمة التسليم النهائية (اختبار وتشغيل وتسليم للزبون).
+const List<String> handoverChecklist = <String>[
+  'اختبار كل دائرة: استمرارية وعزل وجهد',
+  'تشغيل كل الأحمال قدام الزبون',
+  'اختبار زر القاطع التفاضلي RCD',
+  'قياس مقاومة التأريض والتأكد منها',
+  'مراجعة تثبيت الوشوش والغطيان',
+  'تسليم مخطط اللوحة وأسماء الدوائر للزبون',
+  'شرح مبسط للزبون: القواطع وإزاي يرجّع قاطع فصل',
+  'توقيع الزبون على الاستلام وتحصيل باقي الحساب',
+];
+
+/// مراحل الشغل بالترتيب حسب نوع الشغلانة.
+List<JobStage> stagesForJob(String type) {
+  switch (type) {
+    case 'found-apt':
+    case 'found-house':
+      return const <JobStage>[
+        JobStage(
+          title: 'معاينة واتفاق',
+          details: 'عاين المكان، واتفق مع الزبون كتابةً على النطاق والسعر والدفعات والمدة.',
+        ),
+        JobStage(
+          title: 'مخطط وأحمال',
+          details: 'ارسم مخطط النقط والدوائر، وحدد اللوحة والقواطع.',
+        ),
+        JobStage(
+          title: 'تكسير ومواسير وعلب',
+          details: 'كسّر المسارات وثبّت المواسير والعلب حسب المخطط.',
+        ),
+        JobStage(
+          title: 'سحب الأسلاك',
+          details: 'اسحب الأسلاك بالمقاطع الصحيحة والتزم بألوان الأسلاك.',
+        ),
+        JobStage(
+          title: 'لوحة وقواطع وتأريض',
+          details: 'جمّع اللوحة وركّب القواطع ونفّذ التأريض.',
+        ),
+        JobStage(
+          title: 'تشطيب وتركيب',
+          details: 'ركّب المفاتيح والبرايز واللمبات بعد التشطيب.',
+        ),
+        JobStage(
+          title: 'اختبار وتسليم',
+          details: 'اختبر كل دائرة وشغّل الأحمال وسلّم للزبون.',
+        ),
+      ];
+    case 'finish':
+      return const <JobStage>[
+        JobStage(
+          title: 'مراجعة التأسيس',
+          details: 'راجع الأسلاك والعلب قبل التشطيب، وتأكد من سلامة كل مسار.',
+        ),
+        JobStage(
+          title: 'تركيب المفاتيح والبرايز',
+          details: 'ركّب المفاتيح والبرايز والدوايات، واربط كل نقطة حسب مخططها.',
+        ),
+        JobStage(
+          title: 'تجميع اللوحة',
+          details: 'جمّع القواطع واكتب اسم كل دائرة على اللوحة.',
+        ),
+        JobStage(
+          title: 'اختبار وتسليم',
+          details: 'اختبر كل نقطة وشغّل الأحمال وسلّم للزبون.',
+        ),
+      ];
+    case 'maint':
+      return const <JobStage>[
+        JobStage(
+          title: 'تشخيص العطل',
+          details: 'اسمع شكوى الزبون، وافصل التيار، وحدد مكان العطل بالقياس.',
+        ),
+        JobStage(
+          title: 'الإصلاح',
+          details: 'صلّح أو بدّل الجزء التالف بنفس المواصفات أو أحسن.',
+        ),
+        JobStage(
+          title: 'اختبار وتسليم',
+          details: 'اختبر الدائرة وشغّل الحمل وسلّم للزبون واشرح اللي اتعمل.',
+        ),
+      ];
+    case 'panel':
+      return const <JobStage>[
+        JobStage(
+          title: 'فصل التيار والتجهيز',
+          details: 'افصل التغذية الرئيسية وتأكد بعدم وجود جهد قبل أي شغل.',
+        ),
+        JobStage(
+          title: 'تركيب اللوحة والقواطع',
+          details: 'ثبّت اللوحة وجمّع القواطع حسب الدوائر.',
+        ),
+        JobStage(
+          title: 'التوصيل والتأريض',
+          details: 'وصّل الدخول والخروج والنيوترال والأرضي على البارات.',
+        ),
+        JobStage(
+          title: 'اختبار وتسليم',
+          details: 'اختبر كل قاطع واختبر الـ RCD وسلّم للزبون.',
+        ),
+      ];
+    case 'circuits':
+    default:
+      return const <JobStage>[
+        JobStage(
+          title: 'معاينة اللوحة',
+          details: 'راجع اللوحة الحالية: هل فيها مكان لقاطع جديد؟ وهل الكابل الرئيسي يتحمل؟',
+        ),
+        JobStage(
+          title: 'تمديد الدائرة',
+          details: 'مدّد ماسورة وسلك الدائرة الجديدة بالمقطع الصحيح.',
+        ),
+        JobStage(
+          title: 'تركيب القاطع والتوصيل',
+          details: 'ركّب القاطع في اللوحة ووصّل الدائرة الجديدة.',
+        ),
+        JobStage(
+          title: 'اختبار وتسليم',
+          details: 'اختبر الدائرة الجديدة وشغّل حملها وسلّم للزبون.',
+        ),
+      ];
+  }
+}
+
+/// خطة شغلانة كاملة (تتحفظ كـ JSON في SharedPreferences).
+class JobPlan {
+  JobPlan({
+    required this.id,
+    required this.type,
+    required this.customerName,
+    required this.phone,
+    required this.address,
+    required this.scope,
+    required this.totalPrice,
+    required this.downPayment,
+    required this.startDate,
+    required this.durationDays,
+    required this.stageDone,
+    required this.handoverDone,
+    required this.notes,
+    required this.createdAt,
+  });
+
+  factory JobPlan.fromJson(Map<String, dynamic> json) => JobPlan(
+        id: json['id'] as String,
+        type: json['type'] as String,
+        customerName: json['customerName'] as String? ?? '',
+        phone: json['phone'] as String? ?? '',
+        address: json['address'] as String? ?? '',
+        scope: json['scope'] as String? ?? '',
+        totalPrice: (json['totalPrice'] as num?)?.toDouble() ?? 0,
+        downPayment: (json['downPayment'] as num?)?.toDouble() ?? 0,
+        startDate: json['startDate'] as String? ?? '',
+        durationDays: (json['durationDays'] as num?)?.toInt() ?? 1,
+        stageDone: (json['stageDone'] as List? ?? <dynamic>[])
+            .map((e) => e as bool)
+            .toList(),
+        handoverDone: (json['handoverDone'] as List? ?? <dynamic>[])
+            .map((e) => e as bool)
+            .toList(),
+        notes: json['notes'] as String? ?? '',
+        createdAt: json['createdAt'] as String? ?? '',
+      );
+
+  final String id;
+  final String type;
+  String customerName;
+  String phone;
+  String address;
+  String scope;
+  double totalPrice;
+  double downPayment;
+  String startDate;
+  int durationDays;
+  List<bool> stageDone;
+  List<bool> handoverDone;
+  String notes;
+  final String createdAt;
+
+  /// عنوان نوع الشغلانة.
+  String get typeTitle => jobTypes
+      .firstWhere((t) => t.id == type, orElse: () => jobTypes.first)
+      .title;
+
+  /// المراحل (تتولد من النوع).
+  List<JobStage> get stages => stagesForJob(type);
+
+  /// المتبقي من الحساب.
+  double get remaining => (totalPrice - downPayment).clamp(0, double.infinity);
+
+  /// نسبة إتمام المراحل.
+  double get progress {
+    if (stageDone.isEmpty) return 0;
+    return stageDone.where((e) => e).length / stageDone.length;
+  }
+
+  /// اكتملت كل المراحل؟
+  bool get stagesComplete =>
+      stageDone.isNotEmpty && stageDone.every((e) => e);
+
+  /// اكتمل التسليم النهائي؟
+  bool get handoverComplete =>
+      handoverDone.isNotEmpty && handoverDone.every((e) => e);
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'id': id,
+        'type': type,
+        'customerName': customerName,
+        'phone': phone,
+        'address': address,
+        'scope': scope,
+        'totalPrice': totalPrice,
+        'downPayment': downPayment,
+        'startDate': startDate,
+        'durationDays': durationDays,
+        'stageDone': stageDone,
+        'handoverDone': handoverDone,
+        'notes': notes,
+        'createdAt': createdAt,
+      };
+}
+
+/// إنشاء خطة جديدة من نوع شغلانة، مع تعبئة السعر تلقائياً
+/// من قسم المحاسبة (الاتفاق والسعر يدخلوا في الخطة).
+JobPlan newJobPlan({
+  required String type,
+  String customerName = '',
+  String phone = '',
+  String address = '',
+  String scope = '',
+  double totalPrice = 0,
+  double downPayment = 0,
+  String startDate = '',
+}) {
+  final stages = stagesForJob(type);
+  final days = jobTypes
+      .firstWhere((t) => t.id == type, orElse: () => jobTypes.first)
+      .defaultDays;
+  return JobPlan(
+    id: DateTime.now().millisecondsSinceEpoch.toString(),
+    type: type,
+    customerName: customerName,
+    phone: phone,
+    address: address,
+    scope: scope,
+    totalPrice: totalPrice,
+    downPayment: downPayment,
+    startDate: startDate,
+    durationDays: days,
+    stageDone: List<bool>.filled(stages.length, false),
+    handoverDone: List<bool>.filled(handoverChecklist.length, false),
+    notes: '',
+    createdAt: DateTime.now().toIso8601String(),
+  );
+}
+
+/// تحويل قائمة خطط من/إلى JSON للتخزين.
+List<JobPlan> jobsFromJson(String raw) {
+  try {
+    final decoded = jsonDecode(raw) as List;
+    return decoded
+        .map((e) => JobPlan.fromJson(e as Map<String, dynamic>))
+        .toList();
+  } catch (_) {
+    return <JobPlan>[];
+  }
+}
+
+String jobsToJson(List<JobPlan> jobs) =>
+    jsonEncode(jobs.map((j) => j.toJson()).toList());

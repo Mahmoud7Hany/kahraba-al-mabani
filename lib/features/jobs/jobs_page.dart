@@ -1,0 +1,559 @@
+// jobs_page.dart — «بدء شغل جديد»
+// المستخدم يختار هيعمل إيه، والتطبيق يعمل له خطة مرتبة يمشي عليها
+// بالترتيب لحد التسليم، زي ما اتفق مع الزبون: بيانات الزبون
+// والشغلانة، نطاق الشغل، السعر والدفعات، المدة والمواعيد، مراحل
+// الشغل مع خانة إتمام لكل مرحلة، وقائمة تسليم نهائية.
+// كل البيانات تتحفظ (SharedPreferences) عشان يرجع ويكمل.
+// الاتفاق والسعر من قسم المحاسبة يدخلوا في الخطة تلقائياً.
+import 'package:flutter/material.dart';
+import '../../app/app_state.dart';
+import '../../app/theme.dart';
+import '../../core/jobs.dart';
+
+/// صفحة قائمة الشغلانات المحفوظة + بدء شغل جديد.
+class JobsPage extends StatelessWidget {
+  const JobsPage({super.key, required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('شغلي')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: <Widget>[
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => _NewJobTypePage(state: state),
+                ),
+              ),
+              icon: const Icon(Icons.add),
+              label: const Text('بدء شغل جديد'),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (state.jobs.isEmpty)
+            Card(
+              color: AppColors.infoBg(context),
+              child: const ListTile(
+                leading: Icon(Icons.play_lesson, color: AppColors.primary),
+                title: Text('لا توجد شغلانات محفوظة بعد'),
+                subtitle: Text(
+                  'اختار نوع الشغلانة وسيب التطبيق يعمل لك خطة مرتبة من الاتفاق لحد التسليم',
+                ),
+              ),
+            )
+          else
+            ...state.jobs.map((job) => Card(
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: job.progress >= 1
+                          ? AppColors.success
+                          : AppColors.primary,
+                      child: Text(
+                        '${(job.progress * 100).toInt()}%',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      job.customerName.isEmpty
+                          ? job.typeTitle
+                          : '${job.typeTitle} — ${job.customerName}',
+                    ),
+                    subtitle: Text(
+                      'إجمالي ${job.totalPrice.toStringAsFixed(0)} جنيه • متبقي ${job.remaining.toStringAsFixed(0)} جنيه',
+                    ),
+                    trailing: const Icon(Icons.arrow_back_ios, size: 16),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            JobDetailPage(job: job, state: state),
+                      ),
+                    ),
+                  ),
+                )),
+        ],
+      ),
+    );
+  }
+}
+
+/// اختيار نوع الشغلانة الجديدة.
+class _NewJobTypePage extends StatelessWidget {
+  const _NewJobTypePage({required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('هتعمل إيه؟')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: <Widget>[
+          const Text(
+            'اختار نوع الشغلانة الأول، وبعدين هنعمل الخطة:',
+            style: TextStyle(fontSize: 16),
+          ),
+          const SizedBox(height: 12),
+          ...jobTypes.map((type) => Card(
+                child: ListTile(
+                  leading: const Icon(Icons.work, color: AppColors.primary),
+                  title: Text(type.title),
+                  subtitle: Text(
+                    '${type.desc} • مدة تقديرية ${type.defaultDays} أيام',
+                  ),
+                  trailing: const Icon(Icons.arrow_back_ios, size: 16),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => _NewJobFormPage(
+                        type: type.id,
+                        state: state,
+                      ),
+                    ),
+                  ),
+                ),
+              )),
+        ],
+      ),
+    );
+  }
+}
+
+/// نموذج بيانات الشغلانة الجديدة (تُعبأ من قسم المحاسبة تلقائياً).
+class _NewJobFormPage extends StatefulWidget {
+  const _NewJobFormPage({required this.type, required this.state});
+  final String type;
+  final AppState state;
+
+  @override
+  State<_NewJobFormPage> createState() => _NewJobFormPageState();
+}
+
+class _NewJobFormPageState extends State<_NewJobFormPage> {
+  late final TextEditingController _name;
+  late final TextEditingController _phone;
+  late final TextEditingController _address;
+  late final TextEditingController _scope;
+  late final TextEditingController _price;
+  late final TextEditingController _down;
+  late final TextEditingController _start;
+  int _days = 7;
+
+  @override
+  void initState() {
+    super.initState();
+    final estimate = widget.state.lastEstimate;
+    final typeTitle = jobTypes
+        .firstWhere((t) => t.id == widget.type, orElse: () => jobTypes.first)
+        .title;
+    _name = TextEditingController(
+      text: estimate['customerName'] as String? ?? '',
+    );
+    _phone = TextEditingController();
+    _address = TextEditingController();
+    _scope = TextEditingController(text: typeTitle);
+    _price = TextEditingController(
+      text: (estimate['total'] as num?)?.toStringAsFixed(0) ?? '',
+    );
+    _down = TextEditingController(
+      text: (estimate['downPayment'] as num?)?.toStringAsFixed(0) ?? '',
+    );
+    _start = TextEditingController(
+      text: DateTime.now().toIso8601String().substring(0, 10),
+    );
+    _days = jobTypes
+        .firstWhere((t) => t.id == widget.type, orElse: () => jobTypes.first)
+        .defaultDays;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _address.dispose();
+    _scope.dispose();
+    _price.dispose();
+    _down.dispose();
+    _start.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('بيانات الشغلانة')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: <Widget>[
+          if (widget.state.lastEstimate.isNotEmpty)
+            Card(
+              color: AppColors.successBg(context),
+              child: const ListTile(
+                leading: Icon(Icons.check_circle, color: AppColors.success),
+                title: Text('السعر متعبّي تلقائياً من قسم المحاسبة'),
+                subtitle: Text('تقدر تعدّله هنا قبل إنشاء الخطة'),
+              ),
+            ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _name,
+            decoration: const InputDecoration(
+              labelText: 'اسم الزبون',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+              labelText: 'تليفون الزبون',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _address,
+            decoration: const InputDecoration(
+              labelText: 'عنوان الشغلانة',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _scope,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'نطاق الشغل المتفق عليه',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _price,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'السعر المتفق عليه (جنيه)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _down,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'الدفعة المقدمة (جنيه)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _start,
+            decoration: const InputDecoration(
+              labelText: 'تاريخ البدء (YYYY-MM-DD)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: <Widget>[
+                  const Expanded(
+                    child: Text(
+                      'المدة التقديرية (أيام)',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle_outline),
+                    onPressed: _days > 1
+                        ? () => setState(() => _days--)
+                        : null,
+                  ),
+                  Text(
+                    '$_days',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add_circle_outline),
+                    onPressed: () => setState(() => _days++),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                final job = newJobPlan(
+                  type: widget.type,
+                  customerName: _name.text,
+                  phone: _phone.text,
+                  address: _address.text,
+                  scope: _scope.text,
+                  totalPrice: double.tryParse(_price.text) ?? 0,
+                  downPayment: double.tryParse(_down.text) ?? 0,
+                  startDate: _start.text,
+                );
+                job.durationDays = _days;
+                widget.state.addJob(job);
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        JobDetailPage(job: job, state: widget.state),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.check),
+              label: const Text('إنشاء الخطة'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// صفحة تفاصيل شغلانة: المراحل والتسليم والبيانات.
+class JobDetailPage extends StatefulWidget {
+  const JobDetailPage({super.key, required this.job, required this.state});
+  final JobPlan job;
+  final AppState state;
+
+  @override
+  State<JobDetailPage> createState() => _JobDetailPageState();
+}
+
+class _JobDetailPageState extends State<JobDetailPage> {
+  late final TextEditingController _notes;
+  late final TextEditingController _scope;
+
+  @override
+  void initState() {
+    super.initState();
+    _notes = TextEditingController(text: widget.job.notes);
+    _scope = TextEditingController(text: widget.job.scope);
+  }
+
+  @override
+  void dispose() {
+    _notes.dispose();
+    _scope.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    widget.job.notes = _notes.text;
+    widget.job.scope = _scope.text;
+    widget.state.updateJob(widget.job);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم حفظ الشغلانة')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final job = widget.job;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(job.typeTitle),
+        actions: <Widget>[
+          IconButton(
+            icon: const Icon(Icons.delete, color: Colors.red),
+            tooltip: 'حذف الشغلانة',
+            onPressed: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('حذف الشغلانة؟'),
+                  content: const Text('سيتم حذف الخطة وكل بياناتها.'),
+                  actions: <Widget>[
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: const Text('إلغاء'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(true),
+                      child: const Text('حذف'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed == true) {
+                widget.state.deleteJob(job.id);
+                if (context.mounted) Navigator.of(context).pop();
+              }
+            },
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: <Widget>[
+          // بيانات الزبون والشغلانة
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text(
+                    'بيانات الزبون والشغلانة',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('الزبون: ${job.customerName.isEmpty ? '—' : job.customerName}'),
+                  Text('التليفون: ${job.phone.isEmpty ? '—' : job.phone}'),
+                  Text('العنوان: ${job.address.isEmpty ? '—' : job.address}'),
+                  Text('البدء: ${job.startDate.isEmpty ? '—' : job.startDate} • المدة: ${job.durationDays} أيام'),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _scope,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'نطاق الشغل المتفق عليه',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => _save(),
+          ),
+          const SizedBox(height: 12),
+          // السعر والدفعات
+          Card(
+            color: AppColors.successBg(context),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'السعر المتفق عليه: ${job.totalPrice.toStringAsFixed(0)} جنيه',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  Text('الدفعة المقدمة: ${job.downPayment.toStringAsFixed(0)} جنيه'),
+                  Text(
+                    'المتبقي عند التسليم: ${job.remaining.toStringAsFixed(0)} جنيه',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // مراحل الشغل
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: Text(
+                  'مراحل الشغل بالترتيب',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+              Text('${job.stageDone.where((e) => e).length} من ${job.stages.length}'),
+            ],
+          ),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(
+            value: job.progress,
+            color: AppColors.amber,
+            backgroundColor: AppColors.adaptive(
+                context, Colors.grey.shade300, const Color(0xFF3A3A3A)),
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          const SizedBox(height: 8),
+          ...job.stages.asMap().entries.map((entry) {
+            final index = entry.key;
+            final stage = entry.value;
+            final done = index < job.stageDone.length && job.stageDone[index];
+            return Card(
+              child: CheckboxListTile(
+                value: done,
+                onChanged: (value) {
+                  setState(() {
+                    job.stageDone[index] = value ?? false;
+                  });
+                  widget.state.updateJob(job);
+                },
+                title: Text(
+                  '${index + 1}. ${stage.title}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(stage.details),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+            );
+          }),
+          const SizedBox(height: 16),
+          // قائمة التسليم النهائية
+          const Text(
+            'قائمة التسليم النهائية',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          ...handoverChecklist.asMap().entries.map((entry) {
+            final index = entry.key;
+            final item = entry.value;
+            final done =
+                index < job.handoverDone.length && job.handoverDone[index];
+            return Card(
+              child: CheckboxListTile(
+                value: done,
+                onChanged: (value) {
+                  setState(() {
+                    job.handoverDone[index] = value ?? false;
+                  });
+                  widget.state.updateJob(job);
+                },
+                title: Text(item),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+            );
+          }),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _notes,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              labelText: 'ملاحظات على الشغلانة',
+              hintText: 'اكتب أي ملاحظة...',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => _save(),
+          ),
+          const SizedBox(height: 16),
+          if (job.stagesComplete && job.handoverComplete)
+            Card(
+              color: AppColors.successBg(context),
+              child: const ListTile(
+                leading: Icon(Icons.emoji_events, color: AppColors.success),
+                title: Text(
+                  'الشغلانة مكتملة ومسلّمة — مبروك!',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text('كل المراحل والتسليم النهائي مكتملين.'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

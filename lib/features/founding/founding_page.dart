@@ -1,0 +1,372 @@
+// founding_page.dart — معالج التأسيس التفاعلي
+// المستخدم يختار: تأسيس إيه (شقة/بيت/فيلا/محل)، وعدد الغرف والأدوار،
+// والمعالج يولّد خطة كاملة من الصفر: الخطوات بالترتيب، والدوائر،
+// والخامات بكميات حسب الاختيار، وتقدير النقط. الاختيار يتحفظ
+// (SharedPreferences) ويظبط باقي التطبيق عليه.
+import 'package:flutter/material.dart';
+import '../../app/app_state.dart';
+import '../../app/theme.dart';
+import '../../core/billing.dart';
+import '../../core/founding.dart';
+import '../billing/billing_page.dart';
+
+/// صفحة معالج التأسيس.
+class FoundingPage extends StatefulWidget {
+  const FoundingPage({super.key, required this.state});
+  final AppState state;
+
+  @override
+  State<FoundingPage> createState() => _FoundingPageState();
+}
+
+class _FoundingPageState extends State<FoundingPage> {
+  String _type = 'apartment';
+  int _rooms = 3;
+  int _floors = 1;
+  late FoundingPlan _plan;
+  List<bool> _stepsDone = <bool>[];
+
+  static const Map<String, IconData> _typeIcons = <String, IconData>{
+    'apartment': Icons.apartment,
+    'house': Icons.house,
+    'villa': Icons.villa,
+    'shop': Icons.store,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.state.projectType.isNotEmpty) {
+      _type = widget.state.projectType;
+      _rooms = widget.state.rooms;
+      _floors = widget.state.floors;
+    }
+    _regenerate();
+  }
+
+  void _regenerate() {
+    _plan = generateFoundingPlan(_type, rooms: _rooms, floors: _floors);
+    _stepsDone = List<bool>.filled(_plan.steps.length, false);
+  }
+
+  void _saveProject() {
+    widget.state.setProject(_type, _rooms, _floors);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('تم حفظ مشروعك — الحاسبات والقوائم مظبوطة عليه'),
+      ),
+    );
+  }
+
+  void _usePointsEstimate() {
+    final estimate = pointsFromProject(_type, _rooms, _floors);
+    estimate.forEach((id, count) => widget.state.setPointCount(id, count));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BillingPage(state: widget.state),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final doneCount = _stepsDone.where((e) => e).length;
+    return Scaffold(
+      appBar: AppBar(title: const Text('معالج التأسيس')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: <Widget>[
+          const Text(
+            'هتأسس إيه؟',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.6,
+            children: projectTypes.map((t) {
+              final selected = _type == t.id;
+              return Card(
+                color: selected ? AppColors.primary : null,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => setState(() {
+                    _type = t.id;
+                    if (_type == 'apartment' || _type == 'shop') {
+                      _floors = 1;
+                    }
+                    _regenerate();
+                  }),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Icon(
+                          _typeIcons[t.id] ?? Icons.home,
+                          color: selected
+                              ? Colors.white
+                              : AppColors.primaryText(context),
+                          size: 28,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          t.title,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: selected ? Colors.white : null,
+                          ),
+                        ),
+                        Text(
+                          t.desc,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: selected
+                                ? Colors.white70
+                                : Theme.of(context).textTheme.bodySmall?.color,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+          _StepperRow(
+            label: 'عدد الغرف',
+            value: _rooms,
+            min: 1,
+            max: 12,
+            onChanged: (v) => setState(() {
+              _rooms = v;
+              _regenerate();
+            }),
+          ),
+          if (_type == 'house' || _type == 'villa') ...<Widget>[
+            const SizedBox(height: 8),
+            _StepperRow(
+              label: 'عدد الأدوار',
+              value: _floors,
+              min: 1,
+              max: 5,
+              onChanged: (v) => setState(() {
+                _floors = v;
+                _regenerate();
+              }),
+            ),
+          ],
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _saveProject,
+              icon: const Icon(Icons.save),
+              label: const Text('احفظ ده كمشروعي'),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: Text(
+                  'خطوات التأسيس بالترتيب',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+              // «3 من 11» — صيغة عربية لا تتعكس في RTL.
+              Text('$doneCount من ${_plan.steps.length} خطوة'),
+            ],
+          ),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(
+            value: _plan.steps.isEmpty
+                ? 0
+                : doneCount / _plan.steps.length,
+            color: AppColors.amber,
+            backgroundColor:
+                AppColors.adaptive(context, Colors.grey.shade300, const Color(0xFF3A3A3A)),
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          const SizedBox(height: 8),
+          ..._plan.steps.asMap().entries.map((entry) {
+            final index = entry.key;
+            final step = entry.value;
+            return Card(
+              child: CheckboxListTile(
+                value: _stepsDone[index],
+                onChanged: (v) =>
+                    setState(() => _stepsDone[index] = v ?? false),
+                title: Text(
+                  '${index + 1}. ${step.title}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(step.details),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+            );
+          }),
+          const SizedBox(height: 20),
+          const Text(
+            'دوائر لوحة التوزيع المقترحة',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          ..._plan.circuits.map((c) => Card(
+                child: ListTile(
+                  leading: const Icon(Icons.electrical_services,
+                      color: AppColors.primary),
+                  title: Text(c.name),
+                  subtitle: Text('قاطع ${c.breaker} • سلك ${c.wire}'),
+                ),
+              )),
+          const SizedBox(height: 20),
+          const Text(
+            'قائمة الخامات (كميات تقديرية)',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          ..._plan.materials.map((m) => Card(
+                child: ListTile(
+                  title: Text(m.name),
+                  subtitle: Text(m.note),
+                  trailing: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      '${m.qty} ${m.unit}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              )),
+          const SizedBox(height: 20),
+          Card(
+            color: AppColors.infoBg(context),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'تقدير النقط لمشروعك: ${_plan.totalPoints} نقطة',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _plan.pointEstimate.entries
+                        .map((e) =>
+                            '${_pointTitle(e.key)}: ${e.value}')
+                        .join(' • '),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _usePointsEstimate,
+                      icon: const Icon(Icons.calculate),
+                      label: const Text(
+                          'استخدم التقدير ده في حاسبة النقط'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            color: AppColors.warningBg(context),
+            child: const ListTile(
+              leading: Icon(Icons.warning, color: AppColors.warning),
+              title: Text(
+                'تنبيه سلامة',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                'الأرضي إلزامي في كل دائرة، والقاطع التفاضلي RCD حماية إضافية فقط وليس بديلاً عن الأرضي.',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _pointTitle(String id) => switch (id) {
+        'switch' => 'مفتاح',
+        'socket' => 'بريزة',
+        'lamp' => 'لمبة',
+        'fan' => 'مروحة',
+        'ac' => 'تكييف',
+        'heater' => 'سخان',
+        'data' => 'داتا',
+        _ => id,
+      };
+}
+
+/// صف اختيار عددي (زرار - و +).
+class _StepperRow extends StatelessWidget {
+  const _StepperRow({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+  final String label;
+  final int value;
+  final int min;
+  final int max;
+  final void Function(int) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.remove_circle_outline),
+              onPressed:
+                  value > min ? () => onChanged(value - 1) : null,
+              tooltip: 'تقليل',
+            ),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                '$value',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.add_circle_outline),
+              onPressed:
+                  value < max ? () => onChanged(value + 1) : null,
+              tooltip: 'زيادة',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

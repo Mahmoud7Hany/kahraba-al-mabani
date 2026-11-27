@@ -1,0 +1,187 @@
+// theme.dart — هوية التطبيق البصرية
+// الألوان من البرومبت: أزرق عميق أساسي، كهرماني ثانوي.
+// الوضع الفاتح خلفية #F7F9FC، والوضع الغامق خلفية #121212
+// وسطوح #1E1E1E ونص فاتح — يطبق على كل الشاشات بدون استثناء
+// (AppBar، شريط التنقل، البطاقات، القارئ، الجداول، التنبيهات،
+// الحاسبات، النوافذ المنبثقة) حتى يبقى كل نص مقروءاً بتباين كافٍ.
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+/// ألوان الهوية الثابتة في كل الشاشات.
+class AppColors {
+  static const Color primary = Color(0xFF0D47A1); // أزرق عميق
+  static const Color primaryLight = Color(0xFF90CAF9); // أزرق فاتح للغامق
+  static const Color amber = Color(0xFFFFB300); // كهرماني
+  static const Color success = Color(0xFF2E7D32); // أخضر
+  static const Color danger = Color(0xFFC62828); // أحمر
+  static const Color warning = Color(0xFFEF6C00); // برتقالي
+  static const Color lightBackground = Color(0xFFF7F9FC);
+  static const Color darkBackground = Color(0xFF121212);
+  static const Color darkSurface = Color(0xFF1E1E1E);
+  static const Color darkText = Color(0xFFEDEDED); // نص أساسي في الغامق
+  static const Color darkTextSecondary = Color(0xFFB0B0B0); // نص ثانوي
+
+  /// لون يتكيف مع الثيم: فاتح في الوضع الفاتح، ونسخة أفتح في الغامق.
+  static Color adaptive(
+    BuildContext context,
+    Color light,
+    Color dark,
+  ) =>
+      Theme.of(context).brightness == Brightness.dark ? dark : light;
+
+  /// اللون الأساسي للنصوص والعناوين والروابط حسب الثيم.
+  static Color primaryText(BuildContext context) =>
+      adaptive(context, primary, primaryLight);
+
+  /// خلفية صندوق تنبيه حسب الثيم (فاتحة في الفاتح، داكنة في الغامق).
+  static Color calloutBg(BuildContext context, Color lightBg, Color darkBg) =>
+      adaptive(context, lightBg, darkBg);
+
+  /// خلفيات التنبيهات الجاهزة حسب الثيم.
+  static Color warningBg(BuildContext context) => adaptive(
+        context,
+        const Color(0xFFFFF3E0),
+        const Color(0xFF3A2A00),
+      );
+  static Color dangerBg(BuildContext context) => adaptive(
+        context,
+        const Color(0xFFFDECEA),
+        const Color(0xFF4A1A1A),
+      );
+  static Color successBg(BuildContext context) => adaptive(
+        context,
+        const Color(0xFFE8F5E9),
+        const Color(0xFF1B3A1F),
+      );
+  static Color infoBg(BuildContext context) => adaptive(
+        context,
+        const Color(0xFFE3F2FD),
+        const Color(0xFF14273D),
+      );
+
+  /// لون نص ملوّن (أحمر/أخضر/برتقالي) يبقى مقروءاً في الغامق.
+  static Color tintedText(BuildContext context, Color light, Color dark) =>
+      adaptive(context, light, dark);
+}
+
+/// يبني ثيم Material 3 فاتحاً أو غامقاً مع خط Cairo للعناوين
+/// و IBM Plex Sans Arabic للنصوص (مع رجوع لخط النظام دون إنترنت).
+ThemeData buildTheme({required bool dark}) {
+  final base = dark
+      ? ThemeData.dark(useMaterial3: true)
+      : ThemeData.light(useMaterial3: true);
+  final colorScheme = dark
+      ? const ColorScheme.dark(
+          primary: AppColors.primaryLight,
+          secondary: AppColors.amber,
+          surface: AppColors.darkSurface,
+          error: Color(0xFFEF9A9A),
+          onPrimary: Color(0xFF000000),
+          onSecondary: Color(0xFF000000),
+          onSurface: AppColors.darkText,
+          onSurfaceVariant: AppColors.darkTextSecondary,
+        )
+      : ColorScheme.fromSeed(
+          seedColor: AppColors.primary,
+          brightness: Brightness.light,
+          primary: AppColors.primary,
+          secondary: AppColors.amber,
+          error: AppColors.danger,
+        );
+  final textTheme = GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme);
+  final headings = GoogleFonts.cairoTextTheme(textTheme).apply(
+    bodyColor:
+        dark ? AppColors.darkText : const Color(0xFF1A1A1A),
+    displayColor:
+        dark ? AppColors.darkText : const Color(0xFF1A1A1A),
+  );
+  return base.copyWith(
+    colorScheme: colorScheme,
+    scaffoldBackgroundColor:
+        dark ? AppColors.darkBackground : AppColors.lightBackground,
+    textTheme: headings,
+    appBarTheme: AppBarTheme(
+      backgroundColor:
+          dark ? AppColors.darkSurface : AppColors.primary,
+      foregroundColor: dark ? AppColors.darkText : Colors.white,
+      elevation: 0,
+      centerTitle: false,
+    ),
+    bottomNavigationBarTheme: BottomNavigationBarThemeData(
+      backgroundColor:
+          dark ? AppColors.darkSurface : Colors.white,
+      selectedItemColor: dark ? AppColors.amber : AppColors.primary,
+      unselectedItemColor:
+          dark ? AppColors.darkTextSecondary : Colors.grey,
+      type: BottomNavigationBarType.fixed,
+      elevation: 8,
+    ),
+    cardTheme: CardTheme(
+      elevation: 1,
+      color: dark ? AppColors.darkSurface : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+      ),
+    ),
+    dialogTheme: DialogTheme(
+      backgroundColor: dark ? AppColors.darkSurface : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: dark ? const Color(0xFF2C2C2C) : const Color(0xFF323232),
+      contentTextStyle: const TextStyle(color: Colors.white),
+    ),
+    dividerColor: dark ? const Color(0xFF333333) : const Color(0xFFE0E0E0),
+    inputDecorationTheme: InputDecorationTheme(
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      filled: true,
+      fillColor: dark ? const Color(0xFF2A2A2A) : Colors.white,
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: dark ? const Color(0xFF2A2A2A) : const Color(0xFFEEEEEE),
+      selectedColor: dark ? AppColors.amber : AppColors.primary,
+      labelStyle: TextStyle(
+        color: dark ? AppColors.darkText : const Color(0xFF1A1A1A),
+      ),
+      secondaryLabelStyle: const TextStyle(color: Colors.white),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: AppColors.amber,
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: <TargetPlatform, PageTransitionsBuilder>{
+        TargetPlatform.android: _SlideFadeTransition(),
+        TargetPlatform.iOS: _SlideFadeTransition(),
+      },
+    ),
+  );
+}
+
+/// انتقال مخصص: انزلاق خفيف + تلاشي، 250 مللي، Curves.easeOutCubic.
+class _SlideFadeTransition extends PageTransitionsBuilder {
+  const _SlideFadeTransition();
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+    );
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: const Offset(0.08, 0),
+        end: Offset.zero,
+      ).animate(curved),
+      child: FadeTransition(opacity: curved, child: child),
+    );
+  }
+}

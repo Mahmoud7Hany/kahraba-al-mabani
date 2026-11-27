@@ -1,0 +1,32 @@
+# pubspec.yaml — كهرباء المباني: من الصفر للاحتراف
+# ملف تعريف مشروع Flutter. الاعتماديات قليلة ومستقرة عمداً لتسهيل البناء.
+name: kahraba_al_mabani
+description: "موسوعة مصرية تعليمية في كهرباء المباني — من الصفر للاحتراف. تعمل دون إنترنت."
+publish_to: 'none'
+version: 1.1.1+3
+
+environment:
+  sdk: ^3.5.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  # shared_preferences: حفظ الإعدادات والتقدم والعلامات محلياً.
+  shared_preferences: ^2.3.2
+  # google_fonts: خط Cairo للعناوين و IBM Plex Sans Arabic للنصوص.
+  google_fonts: ^6.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/content/
+    - assets/images/app-icon.png
