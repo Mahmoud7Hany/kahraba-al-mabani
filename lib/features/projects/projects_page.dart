@@ -129,7 +129,7 @@ class _ProjectCard extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.danger,
+              foregroundColor: AppColors.dangerText(dialogContext),
             ),
             child: const Text('حذف'),
           ),
@@ -196,8 +196,8 @@ class _ProjectCard extends StatelessWidget {
                   icon: const Icon(Icons.delete_outline),
                   label: const Text('حذف'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.danger,
-                    side: const BorderSide(color: AppColors.danger),
+                    foregroundColor: AppColors.dangerText(context),
+                    side: BorderSide(color: AppColors.dangerText(context)),
                   ),
                 ),
               ],

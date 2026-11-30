@@ -16,6 +16,7 @@ class SavedProject {
     required this.rooms,
     required this.floors,
     required this.lastModified,
+    this.withEarthing = true,
   });
 
   /// معرّف فريد (لا يتكرر أبداً).
@@ -36,6 +37,10 @@ class SavedProject {
   /// آخر تعديل (يُحدَّث عند الحفظ مرة أخرى بنفس النوع والغرف والأدوار).
   final DateTime lastModified;
 
+  /// اختيار التأريض المحفوظ مع المشروع: بتوصيل أرضي (true)
+  /// أو من غير أرضي (false) — يُسترجع عند فتح المشروع.
+  final bool withEarthing;
+
   /// عنوان النوع بالعربي (شقة/بيت/فيلا/محل) — 'مشروع' لو نوع غريب.
   String get typeTitle {
     for (final t in projectTypes) {
@@ -44,13 +49,14 @@ class SavedProject {
     return 'مشروع';
   }
 
-  /// نسخة معدَّلة (لتحديث الاسم أو التاريخ عند إعادة الحفظ).
+  /// نسخة معدَّلة (لتحديث الاسم أو التاريخ أو التأريض عند إعادة الحفظ).
   SavedProject copyWith({
     String? name,
     String? type,
     int? rooms,
     int? floors,
     DateTime? lastModified,
+    bool? withEarthing,
   }) {
     return SavedProject(
       id: id,
@@ -59,6 +65,7 @@ class SavedProject {
       rooms: rooms ?? this.rooms,
       floors: floors ?? this.floors,
       lastModified: lastModified ?? this.lastModified,
+      withEarthing: withEarthing ?? this.withEarthing,
     );
   }
 
@@ -69,6 +76,7 @@ class SavedProject {
         'rooms': rooms,
         'floors': floors,
         'lastModified': lastModified.toIso8601String(),
+        'withEarthing': withEarthing,
       };
 
   /// تحليل عنصر واحد بتسامح: أي حقل ناقص أو تالف يرمي
@@ -95,6 +103,8 @@ class SavedProject {
     final date = rawDate is String
         ? DateTime.tryParse(rawDate) ?? DateTime.now()
         : DateTime.now();
+    // حقل قديم من غير withEarthing (نسخ 1.4.0) → بتوصيل أرضي.
+    final rawEarthing = json['withEarthing'];
     return SavedProject(
       id: id,
       name: name,
@@ -102,6 +112,7 @@ class SavedProject {
       rooms: rooms.toInt().clamp(1, 12),
       floors: floors.toInt().clamp(1, 5),
       lastModified: date,
+      withEarthing: rawEarthing is bool ? rawEarthing : true,
     );
   }
 }

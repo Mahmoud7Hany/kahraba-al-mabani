@@ -710,6 +710,7 @@ class AppState extends ChangeNotifier {
         final updated = p.copyWith(
           name: cleanName.isEmpty ? p.name : cleanName,
           lastModified: now,
+          withEarthing: _withEarthing,
         );
         _savedProjects[i] = updated;
         _activeProjectId = updated.id;
@@ -727,6 +728,7 @@ class AppState extends ChangeNotifier {
       rooms: _rooms,
       floors: _floors,
       lastModified: now,
+      withEarthing: _withEarthing,
     );
     _savedProjects.insert(0, project);
     _activeProjectId = project.id;
@@ -746,6 +748,9 @@ class AppState extends ChangeNotifier {
     _projectType = found.type;
     _rooms = found.rooms;
     _floors = found.floors;
+    // اختيار التأريض المحفوظ مع المشروع يرجع معه (المعالج
+    // والخطة والحاسبات تتصرف على أساسه فور الفتح).
+    _withEarthing = found.withEarthing;
     _activeProjectId = found.id;
     _save();
     notifyListeners();
@@ -771,8 +776,26 @@ class AppState extends ChangeNotifier {
 
   /// اختيار التأريض: بتوصيل أرضي (true) أو من غير أرضي (false).
   /// يظبط المعالج والحاسبات والقوائم على أساسه.
+  /// ولو المشروع النشط هو نفسه الإعداد الحالي (نفس النوع
+  /// والغرف والأدوار)، قيمته المخزنة تتحدّث معه عشان يفضل
+  /// اختيار المشروع متزامناً مع اختيار المستخدم.
+  /// (القيد مهم: لو المستخدم بيجهّز مشروع تاني مختلف، تغيير
+  /// الاختيار مش لازم يخرب قيمة المشروع النشط القديم —
+  /// قيمته هتتحفظ معه هو لما يتحفظ.)
   void setWithEarthing(bool value) {
     _withEarthing = value;
+    if (_activeProjectId != null) {
+      for (var i = 0; i < _savedProjects.length; i++) {
+        final p = _savedProjects[i];
+        if (p.id == _activeProjectId &&
+            p.type == _projectType &&
+            p.rooms == _rooms &&
+            p.floors == _floors) {
+          _savedProjects[i] = p.copyWith(withEarthing: value);
+          break;
+        }
+      }
+    }
     _save();
     notifyListeners();
   }

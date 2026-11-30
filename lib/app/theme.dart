@@ -32,6 +32,16 @@ class AppColors {
   static Color primaryText(BuildContext context) =>
       adaptive(context, primary, primaryLight);
 
+  /// لون نص/حدود إجراءات الخطر (مثل «حذف»): الأحمر الغامق
+  /// 0xFFC62828 تباينه ضعيف على خلفية #121212، ففي الليلي
+  /// نستخدم أحمر فاتح واضح 0xFFEF5350. الثابت danger نفسه
+  /// لا يتغير (مستخدم كلون خطأ في الثيم وأماكن أخرى).
+  static Color dangerText(BuildContext context) => adaptive(
+        context,
+        danger,
+        const Color(0xFFEF5350),
+      );
+
   /// خلفية صندوق تنبيه حسب الثيم (فاتحة في الفاتح، داكنة في الغامق).
   static Color calloutBg(BuildContext context, Color lightBg, Color darkBg) =>
       adaptive(context, lightBg, darkBg);

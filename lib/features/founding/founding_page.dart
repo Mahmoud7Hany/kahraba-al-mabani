@@ -87,6 +87,11 @@ class _FoundingPageState extends State<FoundingPage> {
     final name = typed.isEmpty
         ? defaultProjectName(_type, _rooms, DateTime.now())
         : typed;
+    // الحفظ ينشّط المشروع: نثبّت نوعه وغرفه وأدواره واختيار
+    // التأريض في الحالة أولاً، عشان saveProject يحفظ القيم
+    // الحالية (مش القديمة) وكارت الرئيسية يعرضه فوراً.
+    widget.state.setProject(_type, _rooms, _floors);
+    widget.state.setWithEarthing(_withEarthing);
     final saved = widget.state.saveProject(name: name);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -222,7 +227,6 @@ class _FoundingPageState extends State<FoundingPage> {
                   desc: 'المعيار الآمن — تأريض لكل الدوائر',
                   onTap: () => setState(() {
                     _withEarthing = true;
-                    widget.state.setWithEarthing(true);
                     _regenerate();
                   }),
                 ),
@@ -236,7 +240,6 @@ class _FoundingPageState extends State<FoundingPage> {
                   desc: 'من غير تأريض — الـ RCD حماية إضافية فقط',
                   onTap: () => setState(() {
                     _withEarthing = false;
-                    widget.state.setWithEarthing(false);
                     _regenerate();
                   }),
                 ),

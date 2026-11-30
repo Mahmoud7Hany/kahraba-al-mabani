@@ -143,9 +143,13 @@ List<Offset> _elbowPoints(Offset a, Offset b) {
 }
 
 /// مسار سلك بزوايا قائمة وحواف مدورة (منحنيات quadratic عند الزوايا).
-Path _elbowPath(Offset a, Offset b) {
-  final pts = _elbowPoints(a, b);
-  final path = Path()..moveTo(pts[0].dx, pts[0].dy);
+Path _elbowPath(Offset a, Offset b) => _pathFromPoints(_elbowPoints(a, b));
+
+/// مسار من قائمة نقاط جاهزة (من الراوتر): زوايا قائمة وحواف مدورة.
+Path _pathFromPoints(List<Offset> pts) {
+  final path = Path();
+  if (pts.isEmpty) return path;
+  path.moveTo(pts[0].dx, pts[0].dy);
   for (var i = 1; i < pts.length - 1; i++) {
     final prev = pts[i - 1];
     final corner = pts[i];
@@ -304,14 +308,11 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
   }
 
   /// حذف سلك بالضغط عليه في أي نقطة على طوله (مسافة نقطة-لقطعة ~16px).
+  /// يستخدم نفس مسارات الراوتر (بعد الممرات) اللي اترسم بيها السلك.
   void _tryDeleteWireAt(Offset local, Size size) {
+    final paths = routeExerciseWires(widget.exercise, _made, size);
     for (var i = 0; i < _made.length; i++) {
-      final a = _nodeById(_made[i].$1);
-      final b = _nodeById(_made[i].$2);
-      if (a == null || b == null) continue;
-      final pa = Offset(a.x * size.width, a.y * size.height);
-      final pb = Offset(b.x * size.width, b.y * size.height);
-      final pts = _elbowPoints(pa, pb);
+      final pts = paths[i];
       var minD = double.infinity;
       for (var s = 0; s < pts.length - 1; s++) {
         minD = math.min(minD, _pointSegmentDistance(local, pts[s], pts[s + 1]));
@@ -654,13 +655,6 @@ class _WireBoardPainter extends CustomPainter {
     return const Color(0xFFFFB300);
   }
 
-  WireNode? _nodeById(String id) {
-    for (final n in exercise.nodes) {
-      if (n.id == id) return n;
-    }
-    return null;
-  }
-
   /// شارة منتصف السلك: علامة صح (خطان) أو غلط (خطان متقاطعان)
   /// مرسومة بخطوط Canvas داخل دائرة صغيرة — مش حروف (CanvasKit).
   /// الشارة نفسها بتوضّح أن السلك قابل للحذف بالضغط عليه.
@@ -788,10 +782,10 @@ class _WireBoardPainter extends CustomPainter {
   void _drawNode(Canvas canvas, WireNode node, Size size) {
     final center = Offset(node.x * size.width, node.y * size.height);
     final selected = node.id == selectedId;
-    // العقدة المختارة تكبر بسيطاً.
+    // العقدة المختارة تكبر بسيطاً (الأبعاد من ثوابت الراوتر).
     final scale = selected ? 1.08 : 1.0;
-    final w = 52 * scale;
-    final h = 40 * scale;
+    final w = wireNodeWidth * scale;
+    final h = wireNodeHeight * scale;
     final rect = Rect.fromCenter(center: center, width: w, height: h);
     final color = _nodeColor(node.id);
     canvas.drawRRect(
@@ -846,36 +840,37 @@ class _WireBoardPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // كل الأسلاك (المرسومة + الحل الناقص) تُحسب مساراتها معاً
+    // بالراوتر (بتتفادى مستطيلات العقد التالتة، والأطراف عند
+    // حافة شكل الجهاز) وبالممرات (القطع المتطابقة تتباعد ±7px)،
+    // عشان مفيش سلك يختفي ورا أيقونة ولا يتداخل مع سلك تاني.
+    final madeKeys = made.map((p) => _pairKey(p.$1, p.$2)).toSet();
+    final solutionPairs = showSolution
+        ? exercise.expected
+            .where((pair) => !madeKeys.contains(_pairKey(pair.$1, pair.$2)))
+            .toList()
+        : <WirePair>[];
+    final allPairs = <WirePair>[...made, ...solutionPairs];
+    final allPaths = routeExerciseWires(exercise, allPairs, size);
     // التوصيلات المتوقعة الناقصة (الحل): أسلاك متقطعة كهرمانية باهتة.
-    if (showSolution) {
-      final madeKeys = made.map((p) => _pairKey(p.$1, p.$2)).toSet();
+    if (solutionPairs.isNotEmpty) {
       final solutionPaint = Paint()
         ..color = const Color(0xFFFFB300).withOpacity(0.55)
         ..strokeWidth = 3.5
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round;
-      for (final pair in exercise.expected) {
-        if (madeKeys.contains(_pairKey(pair.$1, pair.$2))) continue;
-        final a = _nodeById(pair.$1);
-        final b = _nodeById(pair.$2);
-        if (a == null || b == null) continue;
-        final path = _elbowPath(
-          Offset(a.x * size.width, a.y * size.height),
-          Offset(b.x * size.width, b.y * size.height),
-        );
-        _drawDashedPath(canvas, path, solutionPaint);
+      for (var i = made.length; i < allPairs.length; i++) {
+        if (allPaths[i].isEmpty) continue;
+        _drawDashedPath(canvas, _pathFromPoints(allPaths[i]), solutionPaint);
       }
     }
     // الأسلاك المرسومة (زوايا قائمة).
-    for (final pair in made) {
-      final a = _nodeById(pair.$1);
-      final b = _nodeById(pair.$2);
-      if (a == null || b == null) continue;
+    for (var i = 0; i < made.length; i++) {
+      final pair = made[i];
+      final pts = allPaths[i];
+      if (pts.isEmpty) continue;
       final correct = isCorrectPair(exercise, pair.$1, pair.$2);
-      final path = _elbowPath(
-        Offset(a.x * size.width, a.y * size.height),
-        Offset(b.x * size.width, b.y * size.height),
-      );
+      final path = _pathFromPoints(pts);
       if (correct) {
         // الصح: بلون المصدر (فاز أحمر / نيوترال أزرق / أرضي أخضر).
         canvas.drawPath(
