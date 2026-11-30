@@ -18,6 +18,7 @@ import '../founding/founding_page.dart';
 import '../jobs/jobs_page.dart';
 import '../laws/laws_page.dart';
 import '../models/models_page.dart';
+import '../projects/projects_page.dart';
 import '../training/training_page.dart';
 
 /// الصفحة الرئيسية للتطبيق.
@@ -162,7 +163,7 @@ class _HomePageState extends State<HomePage> {
                   : 'الحاسبات والقوائم وحاسبة النقط مظبوطة على مشروعك',
             ),
             trailing: const Icon(Icons.arrow_back_ios, size: 16),
-            onTap: () => _push(FoundingPage(state: state)),
+            onTap: () => _push(ProjectsPage(state: state)),
           ),
         ),
         const SizedBox(height: 16),
@@ -240,6 +241,12 @@ class _HomePageState extends State<HomePage> {
               onTap: () => _push(FoundingPage(state: state)),
             ),
             _FeatureCard(
+              icon: Icons.folder_copy,
+              title: 'مشاريعي',
+              subtitle: 'مشاريعك المفتوحة — فتح وحذف وآخر تعديل',
+              onTap: () => _push(ProjectsPage(state: state)),
+            ),
+            _FeatureCard(
               icon: Icons.play_lesson,
               title: 'بدء شغل جديد',
               subtitle: 'خطة مرتبة من الاتفاق للتسليم',
@@ -273,7 +280,7 @@ class _HomePageState extends State<HomePage> {
               icon: Icons.menu_book,
               title: 'قوانين الكهرباء',
               subtitle: 'إيه وامتى وازاي — مع مثال وجرّب الحاسبة',
-              onTap: () => _push(const LawsPage()),
+              onTap: () => _push(LawsPage(state: state)),
             ),
             _FeatureCard(
               icon: Icons.build_circle,

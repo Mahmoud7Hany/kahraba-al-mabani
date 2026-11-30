@@ -484,21 +484,33 @@ class _JobDetailPageState extends State<JobDetailPage> {
             final index = entry.key;
             final stage = entry.value;
             final done = index < job.stageDone.length && job.stageDone[index];
-            return Card(
-              child: CheckboxListTile(
-                value: done,
-                onChanged: (value) {
-                  setState(() {
-                    job.stageDone[index] = value ?? false;
-                  });
-                  widget.state.updateJob(job);
-                },
-                title: Text(
-                  '${index + 1}. ${stage.title}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+            // مرحلة مرتبطة بالتأريض (عنوانها أو تفاصيلها فيها
+            // «تأريض») تتبهت وتتعطّل لما المستخدم مختار من غير أرضي.
+            final isEarthStage = !widget.state.withEarthing &&
+                (stage.title.contains('تأريض') ||
+                    stage.details.contains('تأريض'));
+            return Opacity(
+              opacity: isEarthStage ? 0.45 : 1.0,
+              child: Card(
+                child: CheckboxListTile(
+                  value: done,
+                  onChanged: isEarthStage
+                      ? null
+                      : (value) {
+                          setState(() {
+                            job.stageDone[index] = value ?? false;
+                          });
+                          widget.state.updateJob(job);
+                        },
+                  title: Text(
+                    '${index + 1}. ${stage.title}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(isEarthStage
+                      ? '${stage.details}\nمش مطبق — من غير أرضي'
+                      : stage.details),
+                  controlAffinity: ListTileControlAffinity.leading,
                 ),
-                subtitle: Text(stage.details),
-                controlAffinity: ListTileControlAffinity.leading,
               ),
             );
           }),
@@ -514,17 +526,29 @@ class _JobDetailPageState extends State<JobDetailPage> {
             final item = entry.value;
             final done =
                 index < job.handoverDone.length && job.handoverDone[index];
-            return Card(
-              child: CheckboxListTile(
-                value: done,
-                onChanged: (value) {
-                  setState(() {
-                    job.handoverDone[index] = value ?? false;
-                  });
-                  widget.state.updateJob(job);
-                },
-                title: Text(item),
-                controlAffinity: ListTileControlAffinity.leading,
+            // بند التأريض في قائمة التسليم يتبهت ويتعطّل لما
+            // المستخدم مختار من غير أرضي (بدل ما يتمسح).
+            final isEarthItem =
+                !widget.state.withEarthing && item.contains('تأريض');
+            return Opacity(
+              opacity: isEarthItem ? 0.45 : 1.0,
+              child: Card(
+                child: CheckboxListTile(
+                  value: done,
+                  onChanged: isEarthItem
+                      ? null
+                      : (value) {
+                          setState(() {
+                            job.handoverDone[index] = value ?? false;
+                          });
+                          widget.state.updateJob(job);
+                        },
+                  title: Text(item),
+                  subtitle: isEarthItem
+                      ? const Text('مش مطبق — من غير أرضي')
+                      : null,
+                  controlAffinity: ListTileControlAffinity.leading,
+                ),
               ),
             );
           }),

@@ -12,6 +12,7 @@ import '../core/accounts.dart';
 import '../core/backup.dart';
 import '../core/calculator.dart';
 import '../core/jobs.dart';
+import '../core/projects.dart';
 
 /// حالة التطبيق: الثيم، والمشروع المختار، والشغلانات، وكل المدخلات.
 /// كل القيم تُحفظ محلياً فور تغييرها (يعمل دون إنترنت).
@@ -33,6 +34,14 @@ class AppState extends ChangeNotifier {
   String _projectType = '';
   int _rooms = 3;
   int _floors = 1;
+
+  // --- المشاريع المحفوظة («مشاريعي»): قائمة + النشط منها ---
+  List<SavedProject> _savedProjects = <SavedProject>[];
+  String? _activeProjectId;
+
+  // --- التأريض: اختيار المستخدم — بتوصيل أرضي (الافتراضي) أو من غيره.
+  // يظبط المعالج والحاسبات والقوائم على أساسه.
+  bool _withEarthing = true;
 
   // --- خطط الشغل («بدء شغل جديد») ---
   List<JobPlan> _jobs = <JobPlan>[];
@@ -101,6 +110,9 @@ class AppState extends ChangeNotifier {
     'projectType',
     'rooms',
     'floors',
+    'savedProjects',
+    'activeProjectId',
+    'withEarthing',
     'jobs',
     'lastEstimate',
     'billingForm',
@@ -183,6 +195,25 @@ class AppState extends ChangeNotifier {
   String get projectType => _projectType;
   int get rooms => _rooms;
   int get floors => _floors;
+
+  /// المشاريع المحفوظة (الأحدث أولاً).
+  List<SavedProject> get savedProjects =>
+      List<SavedProject>.unmodifiable(_savedProjects);
+
+  /// معرّف المشروع النشط (المحمّل حالياً في المعالج) — null لو لا يوجد.
+  String? get activeProjectId => _activeProjectId;
+
+  /// المشروع النشط نفسه — null لو لا يوجد أو حُذف.
+  SavedProject? get activeProject {
+    if (_activeProjectId == null) return null;
+    for (final p in _savedProjects) {
+      if (p.id == _activeProjectId) return p;
+    }
+    return null;
+  }
+
+  /// هل يوصَّل الشغل بتأريض؟ (اختيار المستخدم — الافتراضي: نعم).
+  bool get withEarthing => _withEarthing;
   List<JobPlan> get jobs => List<JobPlan>.unmodifiable(_jobs);
   Map<String, dynamic> get lastEstimate =>
       Map<String, dynamic>.unmodifiable(_lastEstimate);
@@ -270,6 +301,9 @@ class AppState extends ChangeNotifier {
     _projectType = '';
     _rooms = 3;
     _floors = 1;
+    _savedProjects = <SavedProject>[];
+    _activeProjectId = null;
+    _withEarthing = true;
     _jobs = <JobPlan>[];
     _lastEstimate = <String, dynamic>{};
     _calcInputs.clear();
@@ -326,6 +360,16 @@ class AppState extends ChangeNotifier {
     _floors =
         (rawFloors == null || rawFloors < 1 || rawFloors > 50) ? 1 : rawFloors;
     if (rawFloors != null && _floors != rawFloors) _loadIssues.add('floors');
+    // المشاريع المحفوظة: تحليل متسامح (عنصر تالف يُتخطَّى).
+    _savedProjects = projectsFromJson(prefs.getString('savedProjects'));
+    _activeProjectId = prefs.getString('activeProjectId');
+    if (_activeProjectId != null &&
+        !_savedProjects.any((p) => p.id == _activeProjectId)) {
+      // النشط محذوف أو تالف — فكّ التنشيط بدل مشروع وهمي.
+      _activeProjectId = null;
+    }
+    // التأريض: الافتراضي «بتوصيل أرضي» لو المفتاح مش موجود أصلاً.
+    _withEarthing = prefs.getBool('withEarthing') ?? true;
     _jobs = jobsFromJson(prefs.getString('jobs') ?? '[]');
     _lastEstimate = _decodeMap(prefs.getString('lastEstimate'));
     _billingForm = _decodeMap(prefs.getString('billingForm'));
@@ -462,6 +506,13 @@ class AppState extends ChangeNotifier {
     await prefs.setString('projectType', _projectType);
     await prefs.setInt('rooms', _rooms);
     await prefs.setInt('floors', _floors);
+    await prefs.setString('savedProjects', projectsToJson(_savedProjects));
+    if (_activeProjectId != null) {
+      await prefs.setString('activeProjectId', _activeProjectId!);
+    } else {
+      await prefs.remove('activeProjectId');
+    }
+    await prefs.setBool('withEarthing', _withEarthing);
     await prefs.setString('jobs', jobsToJson(_jobs));
     await prefs.setString('lastEstimate', jsonEncode(sanitizeJsonValue(_lastEstimate)));
     await prefs.setString('billingForm', jsonEncode(sanitizeJsonValue(_billingForm)));
@@ -640,6 +691,88 @@ class AppState extends ChangeNotifier {
     _projectType = type;
     _rooms = rooms.clamp(1, 12);
     _floors = floors.clamp(1, 5);
+    _save();
+    notifyListeners();
+  }
+
+  /// حفظ المشروع الحالي في قائمة «مشاريعي» (وينشّطه).
+  /// لو مشروع بنفس النوع والغرف والأدوار موجود أصلاً، يُحدَّث
+  /// تاريخه (واسمه لو أُعطي اسم جديد) بدل التكرار في القائمة.
+  /// ترجع المشروع المحفوظ (الجديد أو المحدَّث).
+  SavedProject saveProject({String? name}) {
+    final now = DateTime.now();
+    final cleanName = (name ?? '').trim();
+    for (var i = 0; i < _savedProjects.length; i++) {
+      final p = _savedProjects[i];
+      if (p.type == _projectType &&
+          p.rooms == _rooms &&
+          p.floors == _floors) {
+        final updated = p.copyWith(
+          name: cleanName.isEmpty ? p.name : cleanName,
+          lastModified: now,
+        );
+        _savedProjects[i] = updated;
+        _activeProjectId = updated.id;
+        _save();
+        notifyListeners();
+        return updated;
+      }
+    }
+    final project = SavedProject(
+      id: newProjectId(),
+      name: cleanName.isEmpty
+          ? defaultProjectName(_projectType, _rooms, now)
+          : cleanName,
+      type: _projectType,
+      rooms: _rooms,
+      floors: _floors,
+      lastModified: now,
+    );
+    _savedProjects.insert(0, project);
+    _activeProjectId = project.id;
+    _save();
+    notifyListeners();
+    return project;
+  }
+
+  /// فتح مشروع محفوظ: يحمّله وينشّطه في المعالج والحاسبات.
+  /// ترجع false لو المعرّف مش موجود.
+  bool openProject(String id) {
+    SavedProject? found;
+    for (final p in _savedProjects) {
+      if (p.id == id) found = p;
+    }
+    if (found == null) return false;
+    _projectType = found.type;
+    _rooms = found.rooms;
+    _floors = found.floors;
+    _activeProjectId = found.id;
+    _save();
+    notifyListeners();
+    return true;
+  }
+
+  /// حذف مشروع محفوظ (بعد تأكيد من الواجهة).
+  /// لو كان المشروع النشط، يتفك التنشيط (projectType = '').
+  /// ترجع false لو المعرّف مش موجود.
+  bool deleteProject(String id) {
+    final index = _savedProjects.indexWhere((p) => p.id == id);
+    if (index < 0) return false;
+    final wasActive = _activeProjectId == id;
+    _savedProjects.removeAt(index);
+    if (wasActive) {
+      _activeProjectId = null;
+      _projectType = '';
+    }
+    _save();
+    notifyListeners();
+    return true;
+  }
+
+  /// اختيار التأريض: بتوصيل أرضي (true) أو من غير أرضي (false).
+  /// يظبط المعالج والحاسبات والقوائم على أساسه.
+  void setWithEarthing(bool value) {
+    _withEarthing = value;
     _save();
     notifyListeners();
   }
@@ -1023,6 +1156,8 @@ class AppState extends ChangeNotifier {
     String? calcMode,
     Map<String, dynamic> calcMeta = const <String, dynamic>{},
     Map<String, dynamic> settings = const <String, dynamic>{},
+    List<SavedProject> savedProjects = const <SavedProject>[],
+    bool? withEarthing,
   }) {
     final existingClientIds = _accountClients.map((c) => c.id).toSet();
     final existingJobIds = _accountJobs.map((j) => j.id).toSet();
@@ -1084,6 +1219,14 @@ class AppState extends ChangeNotifier {
     }
     if (calcMode != null) _calcMode = pricingModeFromId(calcMode);
     if (calcMeta.isNotEmpty) _calcMeta = Map<String, dynamic>.from(calcMeta);
+    // دمج المشاريع المحفوظة (غير الموجودة فقط — لا يُمسح أي مشروع حالي).
+    if (savedProjects.isNotEmpty) {
+      final existingIds = _savedProjects.map((p) => p.id).toSet();
+      for (final p in savedProjects) {
+        if (!existingIds.contains(p.id)) _savedProjects.add(p);
+      }
+    }
+    if (withEarthing != null) _withEarthing = withEarthing;
     if (settings.isNotEmpty) {
       if (settings['invoiceTitle'] is String) {
         _invoiceTitle = settings['invoiceTitle'] as String;
@@ -1159,6 +1302,9 @@ class AppState extends ChangeNotifier {
           projectType: _projectType,
           rooms: _rooms,
           floors: _floors,
+          savedProjects: List<SavedProject>.from(_savedProjects),
+          activeProjectId: _activeProjectId,
+          withEarthing: _withEarthing,
           jobPlans: List<JobPlan>.from(_jobs),
           onboardingDone: _onboardingDone,
         ),
@@ -1226,6 +1372,13 @@ class AppState extends ChangeNotifier {
     _projectType = data.projectType;
     _rooms = data.rooms;
     _floors = data.floors;
+    _savedProjects = List<SavedProject>.from(data.savedProjects);
+    _activeProjectId = data.activeProjectId;
+    if (_activeProjectId != null &&
+        !_savedProjects.any((p) => p.id == _activeProjectId)) {
+      _activeProjectId = null;
+    }
+    _withEarthing = data.withEarthing;
     _jobs = List<JobPlan>.from(data.jobPlans);
     _onboardingDone = data.onboardingDone;
     _logChange('', 'تمت استعادة نسخة احتياطية كاملة (استبدال)');

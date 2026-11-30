@@ -1,7 +1,8 @@
 // training_page.dart — التدريب التفاعلي
 // المستخدم يوصّل الأسلاك بنفسه: يضغط على طرف ثم على الطرف الثاني،
-// والتطبيق يتحقق من كل توصيلة فوراً (صح أخضر / غلط أحمر)،
-// مع تلميح وزر تحقق وإعادة. وأسئلة «اختر التوصيلة الصحيحة».
+// أو يسحب من طرف لطرف، والتطبيق يتحقق من كل توصيلة فوراً
+// (صح بعلامة صح / غلط بعلامة غلط)، مع تلميح وزر تحقق وإعادة
+// وزر لعرض الحل. وأسئلة «اختر التوصيلة الصحيحة».
 // النتائج تتحفظ (SharedPreferences).
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -87,6 +88,121 @@ class TrainingPage extends StatelessWidget {
   }
 }
 
+/// ترتيب زوج بشكل قياسي (الأصغر أولاً) عشان المقارنة بلا اتجاه.
+String _pairKey(String a, String b) =>
+    a.compareTo(b) <= 0 ? '$a|$b' : '$b|$a';
+
+/// هل الطرف ده نيوترال؟ (المصدر N أو طرف ينتهي بـ -n).
+bool _isNeutralId(String id) =>
+    id == 'N' || id.endsWith('-n') || id.endsWith('-N');
+
+/// هل الطرف ده أرضي؟ (المصدر E أو طرف ينتهي بـ -e).
+bool _isEarthId(String id) =>
+    id == 'E' || id.endsWith('-e') || id.endsWith('-E');
+
+/// لون سلك من طرف واحد (للمعاينة أثناء السحب).
+Color _wireColorForSingle(String id) {
+  if (_isNeutralId(id)) return const Color(0xFF1565C0);
+  if (_isEarthId(id)) return const Color(0xFF388E3C);
+  return const Color(0xFFC62828);
+}
+
+/// لون السلك بلون المصدر: فيه نيوترال → أزرق، فيه أرضي → أخضر،
+/// غير كده → أحمر (فاز).
+Color _wireBaseColor(String a, String b) {
+  if (_isNeutralId(a) || _isNeutralId(b)) {
+    return const Color(0xFF1565C0);
+  }
+  if (_isEarthId(a) || _isEarthId(b)) {
+    return const Color(0xFF388E3C);
+  }
+  return const Color(0xFFC62828);
+}
+
+/// نقاط مسار السلك (زوايا قائمة): أفقي ← عمودي ← أفقي
+/// لو المسافة الأفقية أكبر، وإلا عمودي ← أفقي ← عمودي.
+List<Offset> _elbowPoints(Offset a, Offset b) {
+  final dx = (b.dx - a.dx).abs();
+  final dy = (b.dy - a.dy).abs();
+  if (dx >= dy) {
+    final midX = (a.dx + b.dx) / 2;
+    return <Offset>[
+      a,
+      Offset(midX, a.dy),
+      Offset(midX, b.dy),
+      b,
+    ];
+  }
+  final midY = (a.dy + b.dy) / 2;
+  return <Offset>[
+    a,
+    Offset(a.dx, midY),
+    Offset(b.dx, midY),
+    b,
+  ];
+}
+
+/// مسار سلك بزوايا قائمة وحواف مدورة (منحنيات quadratic عند الزوايا).
+Path _elbowPath(Offset a, Offset b) {
+  final pts = _elbowPoints(a, b);
+  final path = Path()..moveTo(pts[0].dx, pts[0].dy);
+  for (var i = 1; i < pts.length - 1; i++) {
+    final prev = pts[i - 1];
+    final corner = pts[i];
+    final next = pts[i + 1];
+    final d1 = (corner - prev).distance;
+    final d2 = (next - corner).distance;
+    // نصف قطر الزاوية لا يتجاوز نصف أقصر قطعة مجاورة.
+    final r = math.min(12.0, math.min(d1, d2) / 2);
+    if (r <= 0.5) {
+      path.lineTo(corner.dx, corner.dy);
+      continue;
+    }
+    final dir1 = (corner - prev) / d1;
+    final dir2 = (next - corner) / d2;
+    final p1 = corner - dir1 * r;
+    final p2 = corner + dir2 * r;
+    path.lineTo(p1.dx, p1.dy);
+    path.quadraticBezierTo(corner.dx, corner.dy, p2.dx, p2.dy);
+  }
+  path.lineTo(pts.last.dx, pts.last.dy);
+  return path;
+}
+
+/// ارسم مساراً متقطعاً (مقاطع يدوية) — للسلك الغلط وسلك الحل والمعاينة.
+void _drawDashedPath(Canvas canvas, Path path, Paint paint) {
+  const dash = 10.0;
+  const gap = 7.0;
+  for (final metric in path.computeMetrics()) {
+    var dist = 0.0;
+    while (dist < metric.length) {
+      final end = math.min(dist + dash, metric.length);
+      canvas.drawPath(metric.extractPath(dist, end), paint);
+      dist += dash + gap;
+    }
+  }
+}
+
+/// نقطة منتصف المسار (لمكان شارة الصح/الغلط).
+Offset _pathMidpoint(Path path) {
+  for (final metric in path.computeMetrics()) {
+    final tangent = metric.getTangentForOffset(metric.length / 2);
+    if (tangent != null) return tangent.position;
+  }
+  return Offset.zero;
+}
+
+/// مسافة نقطة من قطعة مستقيمة (بال بكسل) — لحذف السلك بالضغط عليه.
+double _pointSegmentDistance(Offset p, Offset a, Offset b) {
+  final ab = b - a;
+  final lenSq = ab.dx * ab.dx + ab.dy * ab.dy;
+  if (lenSq == 0) return (p - a).distance;
+  var t = ((p - a).dx * ab.dx + (p - a).dy * ab.dy) / lenSq;
+  t = t.clamp(0.0, 1.0);
+  final closest = a + ab * t;
+  return (p - closest).distance;
+}
+
 /// شاشة تمرين توصيل واحد: لوحة عقد وأسلاك يرسمها المستخدم.
 class WireExerciseScreen extends StatefulWidget {
   const WireExerciseScreen({
@@ -104,70 +220,22 @@ class WireExerciseScreen extends StatefulWidget {
 class _WireExerciseScreenState extends State<WireExerciseScreen> {
   final List<WirePair> _made = <WirePair>[];
   String? _selectedId;
-  String _message = 'اضغط على طرف، ثم اضغط على الطرف الثاني لتوصيلهما.';
+  String _message =
+      'اضغط على طرف ثم على الطرف الثاني، أو اسحب من طرف لطرف، لتوصيلهما.';
+
+  /// إظهار الحل (التوصيلات المتوقعة الناقصة كأسلاك متقطعة) أم لا.
+  bool _showSolution = false;
+
+  /// حالة السحب: الطرف اللي بدأ منه، وموضع الإصبع الحالي بالبكسل.
+  String? _dragFromId;
+  Offset? _dragCurrent;
+  Offset? _dragStartPos;
+  bool _dragMoved = false;
+
+  /// مقاس اللوحة (من LayoutBuilder) لتحويل إحداثيات المؤشر.
+  Size? _boardSize;
 
   WireCheck get _check => checkWires(widget.exercise, _made);
-
-  void _onTapBoard(Offset local, Size size) {
-    final rx = local.dx / size.width;
-    final ry = local.dy / size.height;
-    // أقرب عقدة لنقطة الضغط.
-    WireNode? nearest;
-    var best = 0.12;
-    for (final node in widget.exercise.nodes) {
-      final d = math.sqrt(math.pow(node.x - rx, 2) + math.pow(node.y - ry, 2));
-      if (d < best) {
-        best = d;
-        nearest = node;
-      }
-    }
-    // لو الضغط على سلك موجود (قرب منتصفه) — احذفه.
-    if (nearest == null) {
-      for (var i = 0; i < _made.length; i++) {
-        final a = _nodeById(_made[i].$1);
-        final b = _nodeById(_made[i].$2);
-        if (a == null || b == null) continue;
-        final mx = (a.x + b.x) / 2;
-        final my = (a.y + b.y) / 2;
-        final d = math.sqrt(math.pow(mx - rx, 2) + math.pow(my - ry, 2));
-        if (d < 0.06) {
-          setState(() {
-            _made.removeAt(i);
-            _message = 'تم حذف السلك — جرّب توصيلة تانية.';
-          });
-          return;
-        }
-      }
-      return;
-    }
-    setState(() {
-      if (_selectedId == null) {
-        _selectedId = nearest!.id;
-        _message = 'اخترت «${nearest.label}» — اضغط الآن على الطرف الثاني.';
-      } else if (_selectedId == nearest!.id) {
-        _selectedId = null;
-        _message = 'ألغيت الاختيار.';
-      } else {
-        final pair = (_selectedId!, nearest.id);
-        final exists = _made.any((p) =>
-            (p.$1 == pair.$1 && p.$2 == pair.$2) ||
-            (p.$1 == pair.$2 && p.$2 == pair.$1));
-        if (!exists) {
-          _made.add(pair);
-          if (isCorrectPair(widget.exercise, pair.$1, pair.$2)) {
-            _message = 'صح! التوصيلة دي مظبوطة.';
-          } else {
-            _message = 'التوصيلة دي غلط (بالأحمر) — اضغط على السلك لحذفه وراجع التلميح.';
-          }
-        }
-        _selectedId = null;
-        if (_check.isComplete) {
-          widget.state.saveTrainingScore(widget.exercise.id, 100);
-          _message = 'ممتاز! أكملت التمرين كله صح.';
-        }
-      }
-    });
-  }
 
   WireNode? _nodeById(String id) {
     for (final n in widget.exercise.nodes) {
@@ -176,9 +244,231 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
     return null;
   }
 
+  /// أقرب عقدة لنقطة بالبكسل (عتبة 0.16 في الإحداثيات النسبية).
+  WireNode? _nearestNode(Offset local, Size size) {
+    final rx = local.dx / size.width;
+    final ry = local.dy / size.height;
+    WireNode? nearest;
+    var best = 0.16;
+    for (final node in widget.exercise.nodes) {
+      final d = math.sqrt(math.pow(node.x - rx, 2) + math.pow(node.y - ry, 2));
+      if (d < best) {
+        best = d;
+        nearest = node;
+      }
+    }
+    return nearest;
+  }
+
+  /// كوّن زوج توصيلة (منع التكرار، رسالة صح/غلط، حفظ النتيجة عند الاكتمال).
+  void _addPair(String aId, String bId) {
+    setState(() {
+      final pair = (aId, bId);
+      final exists = _made.any((p) =>
+          (p.$1 == pair.$1 && p.$2 == pair.$2) ||
+          (p.$1 == pair.$2 && p.$2 == pair.$1));
+      if (!exists) {
+        _made.add(pair);
+        if (isCorrectPair(widget.exercise, pair.$1, pair.$2)) {
+          _message = 'صح! التوصيلة دي مظبوطة.';
+        } else {
+          _message =
+              'التوصيلة دي غلط (بالأحمر) — اضغط على السلك لحذفه وراجع التلميح.';
+        }
+      }
+      _selectedId = null;
+      if (_check.isComplete) {
+        widget.state.saveTrainingScore(widget.exercise.id, 100);
+        _message = 'ممتاز! أكملت التمرين كله صح.';
+      }
+    });
+  }
+
+  /// ضغطة على عقدة: اختيار / إلغاء اختيار / إكمال زوج مع المختارة.
+  void _handleNodeTap(String nodeId) {
+    final node = _nodeById(nodeId);
+    if (node == null) return;
+    if (_selectedId == null) {
+      setState(() {
+        _selectedId = nodeId;
+        _message = 'اخترت «${node.label}» — اضغط الآن على الطرف الثاني.';
+      });
+    } else if (_selectedId == nodeId) {
+      setState(() {
+        _selectedId = null;
+        _message = 'ألغيت الاختيار.';
+      });
+    } else {
+      _addPair(_selectedId!, nodeId);
+    }
+  }
+
+  /// حذف سلك بالضغط عليه في أي نقطة على طوله (مسافة نقطة-لقطعة ~16px).
+  void _tryDeleteWireAt(Offset local, Size size) {
+    for (var i = 0; i < _made.length; i++) {
+      final a = _nodeById(_made[i].$1);
+      final b = _nodeById(_made[i].$2);
+      if (a == null || b == null) continue;
+      final pa = Offset(a.x * size.width, a.y * size.height);
+      final pb = Offset(b.x * size.width, b.y * size.height);
+      final pts = _elbowPoints(pa, pb);
+      var minD = double.infinity;
+      for (var s = 0; s < pts.length - 1; s++) {
+        minD = math.min(minD, _pointSegmentDistance(local, pts[s], pts[s + 1]));
+      }
+      if (minD < 16) {
+        setState(() {
+          _made.removeAt(i);
+          _message = 'تم حذف السلك — جرّب توصيلة تانية.';
+        });
+        return;
+      }
+    }
+  }
+
+  /// أول زوج صحيح ناقص (بالترتيب في expected) — للتلميح خطوة بخطوة.
+  String? _nextStepText() {
+    if (_check.isComplete) return null;
+    final madeKeys = _made.map((p) => _pairKey(p.$1, p.$2)).toSet();
+    for (final pair in widget.exercise.expected) {
+      if (madeKeys.contains(_pairKey(pair.$1, pair.$2))) continue;
+      final a = _nodeById(pair.$1);
+      final b = _nodeById(pair.$2);
+      if (a == null || b == null) continue;
+      return 'الخطوة التالية: وصّل «${a.label}» بـ «${b.label}»';
+    }
+    return null;
+  }
+
+  void _cancelDrag() {
+    if (_dragFromId == null && _dragCurrent == null) return;
+    setState(() {
+      _dragFromId = null;
+      _dragCurrent = null;
+      _dragStartPos = null;
+      _dragMoved = false;
+    });
+  }
+
+  /// نزول المؤشر: لو قرب عقدة يبدأ سحباً (أو ضغطة محتملة).
+  void _onPointerDown(Offset local) {
+    final size = _boardSize;
+    if (size == null) return;
+    _dragStartPos = local;
+    _dragMoved = false;
+    final node = _nearestNode(local, size);
+    if (node != null) {
+      setState(() {
+        _dragFromId = node.id;
+        _dragCurrent = local;
+      });
+    } else {
+      _dragFromId = null;
+      _dragCurrent = null;
+    }
+  }
+
+  /// حركة المؤشر: تحديث سلك المعاينة، وتسجيل أن الحركة سحب لا ضغطة.
+  void _onPointerMove(Offset local) {
+    if (_dragFromId == null) return;
+    if (_dragStartPos != null &&
+        (local - _dragStartPos!).distance > 10) {
+      _dragMoved = true;
+    }
+    setState(() => _dragCurrent = local);
+  }
+
+  /// رفع المؤشر: إنهاء السحب بتكوين زوج، أو ضغطة اختيار/إلغاء/حذف.
+  void _onPointerUp(Offset local) {
+    final size = _boardSize;
+    if (size == null) return;
+    final fromId = _dragFromId;
+    final moved = _dragMoved;
+    final startPos = _dragStartPos;
+    _dragFromId = null;
+    _dragCurrent = null;
+    _dragStartPos = null;
+    _dragMoved = false;
+    if (fromId != null) {
+      if (moved) {
+        // سحب: لو انتهى قرب عقدة تانية يكوّن الزوج.
+        final target = _nearestNode(local, size);
+        if (target != null && target.id != fromId) {
+          _addPair(fromId, target.id);
+        } else {
+          setState(() {});
+        }
+        return;
+      }
+      // ضغطة على نفس العقدة بدون حركة: اختيار/إلغاء زي قبل.
+      _handleNodeTap(fromId);
+      return;
+    }
+    // ضغطة على مساحة فاضية (بدون حركة): جرّب حذف سلك تحتها.
+    if (startPos != null && (local - startPos).distance < 12) {
+      _tryDeleteWireAt(local, size);
+    }
+  }
+
+  /// زر مضغوط بأيقونة ونص قصير (عشان الأربعة أزرار تتسع في صف واحد).
+  Widget _boardButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+    bool primary = false,
+  }) {
+    final child = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        Icon(icon, size: 16),
+        const SizedBox(width: 3),
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+    if (primary) {
+      return ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+        ),
+        child: child,
+      );
+    }
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final check = _check;
+    final nextStep = _nextStepText();
+    // معاينة السحب: من مركز عقدة البداية لموضع الإصبع.
+    Offset? previewFrom;
+    Color? previewColor;
+    if (_dragFromId != null &&
+        _dragCurrent != null &&
+        _boardSize != null) {
+      final from = _nodeById(_dragFromId!);
+      if (from != null) {
+        previewFrom = Offset(
+          from.x * _boardSize!.width,
+          from.y * _boardSize!.height,
+        );
+        previewColor = _wireColorForSingle(from.id);
+      }
+    }
     return Scaffold(
       appBar: AppBar(title: Text(widget.exercise.title)),
       body: ListView(
@@ -193,11 +483,15 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;
                   final height = width * 0.75;
-                  return GestureDetector(
-                    onTapDown: (details) => _onTapBoard(
-                      details.localPosition,
-                      Size(width, height),
-                    ),
+                  _boardSize = Size(width, height);
+                  return Listener(
+                    // Listener (مش GestureDetector) عشان السحب لا يتصارع
+                    // مع سكرول الـ ListView.
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (e) => _onPointerDown(e.localPosition),
+                    onPointerMove: (e) => _onPointerMove(e.localPosition),
+                    onPointerUp: (e) => _onPointerUp(e.localPosition),
+                    onPointerCancel: (_) => _cancelDrag(),
                     child: SizedBox(
                       width: width,
                       height: height,
@@ -205,9 +499,14 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
                         painter: _WireBoardPainter(
                           exercise: widget.exercise,
                           made: _made,
-                          selectedId: _selectedId,
+                          // أثناء السحب يبان الطرف اللي بدأنا منه مختاراً.
+                          selectedId: _selectedId ?? _dragFromId,
                           dark: Theme.of(context).brightness ==
                               Brightness.dark,
+                          showSolution: _showSolution,
+                          previewFrom: previewFrom,
+                          previewTo: _dragCurrent,
+                          previewColor: previewColor,
                         ),
                       ),
                     ),
@@ -222,6 +521,7 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
                 ? AppColors.successBg(context)
                 : AppColors.infoBg(context),
             child: ListTile(
+              isThreeLine: true,
               leading: Icon(
                 check.isComplete ? Icons.check_circle : Icons.info,
                 color: check.isComplete
@@ -231,7 +531,8 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
               title: Text(_message),
               subtitle: Text(
                 // «2 من 4» — صيغة عربية لا تتعكس.
-                'توصيلات صحيحة: ${check.correct} من ${widget.exercise.expected.length} • غلط: ${check.wrong} • ناقص: ${check.missing}',
+                'توصيلات صحيحة: ${check.correct} من ${widget.exercise.expected.length} • غلط: ${check.wrong} • ناقص: ${check.missing}'
+                '${nextStep == null ? '' : '\n$nextStep'}',
               ),
             ),
           ),
@@ -239,7 +540,9 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
           Row(
             children: <Widget>[
               Expanded(
-                child: OutlinedButton.icon(
+                child: _boardButton(
+                  icon: Icons.lightbulb,
+                  label: 'تلميح',
                   onPressed: () => showDialog<void>(
                     context: context,
                     builder: (context) => AlertDialog(
@@ -253,25 +556,37 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
                       ],
                     ),
                   ),
-                  icon: const Icon(Icons.lightbulb),
-                  label: const Text('تلميح'),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton.icon(
+                child: _boardButton(
+                  icon: Icons.refresh,
+                  label: 'إعادة',
                   onPressed: () => setState(() {
                     _made.clear();
                     _selectedId = null;
-                    _message = 'بدأت من جديد — اضغط على طرف ثم الطرف الثاني.';
+                    _message =
+                        'بدأت من جديد — اضغط على طرف ثم الطرف الثاني، أو اسحب من طرف لطرف.';
                   }),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('إعادة'),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: ElevatedButton.icon(
+                child: _boardButton(
+                  icon: Icons.visibility,
+                  label: _showSolution ? 'إخفاء الحل' : 'اعرض الحل',
+                  onPressed: () => setState(() {
+                    _showSolution = !_showSolution;
+                  }),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _boardButton(
+                  icon: Icons.check,
+                  label: 'تحقق',
+                  primary: true,
                   onPressed: () {
                     final c = _check;
                     final score = widget.exercise.expected.isEmpty
@@ -289,15 +604,13 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
                       ),
                     );
                   },
-                  icon: const Icon(Icons.check),
-                  label: const Text('تحقق'),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           const Text(
-            'الألوان: الفاز أحمر • النيوترال أزرق • الأرضي أخضر • التوصيلة الصحيحة خضراء والغلط حمراء',
+            'الألوان: الفاز أحمر • النيوترال أزرق • الأرضي أخضر • علامة الصح للتوصيلة الصحيحة وعلامة الغلط للغلط — اضغط على أي سلك لحذفه، أو اسحب من طرف لطرف',
             style: TextStyle(fontStyle: FontStyle.italic),
           ),
         ],
@@ -306,18 +619,30 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
   }
 }
 
-/// رسّام لوحة التوصيل: العقد والأسلاك المرسومة.
+/// رسّام لوحة التوصيل: أشكال الأجهزة والأسلاك (زوايا قائمة) والحل والمعاينة.
 class _WireBoardPainter extends CustomPainter {
   _WireBoardPainter({
     required this.exercise,
     required this.made,
     required this.selectedId,
     required this.dark,
+    this.showSolution = false,
+    this.previewFrom,
+    this.previewTo,
+    this.previewColor,
   });
   final WireExercise exercise;
   final List<WirePair> made;
   final String? selectedId;
   final bool dark;
+
+  /// إظهار التوصيلات المتوقعة الناقصة كأسلاك متقطعة كهرمانية باهتة.
+  final bool showSolution;
+
+  /// سلك المعاينة أثناء السحب (من مركز عقدة البداية لإصبع المستخدم).
+  final Offset? previewFrom;
+  final Offset? previewTo;
+  final Color? previewColor;
 
   Color _nodeColor(String id) {
     if (id == 'L') return const Color(0xFFB71C1C);
@@ -336,63 +661,262 @@ class _WireBoardPainter extends CustomPainter {
     return null;
   }
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    // الأسلاك المرسومة.
-    for (final pair in made) {
-      final a = _nodeById(pair.$1);
-      final b = _nodeById(pair.$2);
-      if (a == null || b == null) continue;
-      final correct = isCorrectPair(exercise, pair.$1, pair.$2);
-      final paint = Paint()
-        ..color = correct
-            ? const Color(0xFF2E7D32)
-            : const Color(0xFFC62828)
-        ..strokeWidth = 4
-        ..style = PaintingStyle.stroke;
+  /// شارة منتصف السلك: علامة صح (خطان) أو غلط (خطان متقاطعان)
+  /// مرسومة بخطوط Canvas داخل دائرة صغيرة — مش حروف (CanvasKit).
+  /// الشارة نفسها بتوضّح أن السلك قابل للحذف بالضغط عليه.
+  void _drawWireBadge(Canvas canvas, Offset center, bool correct) {
+    final color =
+        correct ? const Color(0xFF2E7D32) : const Color(0xFFC62828);
+    // دائرة بيضاء بحد ملوّن عشان تبان في الوضعين الفاتح والليلي.
+    canvas.drawCircle(center, 10, Paint()..color = Colors.white);
+    canvas.drawCircle(
+      center,
+      10,
+      Paint()
+        ..color = color
+        ..strokeWidth = 2
+        ..style = PaintingStyle.stroke,
+    );
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    if (correct) {
+      // علامة صح: خطان.
+      final path = Path()
+        ..moveTo(center.dx - 4.5, center.dy + 0.5)
+        ..lineTo(center.dx - 1, center.dy + 4)
+        ..lineTo(center.dx + 5, center.dy - 3.5);
+      canvas.drawPath(path, paint);
+    } else {
+      // علامة غلط: خطان متقاطعان.
       canvas.drawLine(
-        Offset(a.x * size.width, a.y * size.height),
-        Offset(b.x * size.width, b.y * size.height),
+        center + const Offset(-3.5, -3.5),
+        center + const Offset(3.5, 3.5),
+        paint,
+      );
+      canvas.drawLine(
+        center + const Offset(-3.5, 3.5),
+        center + const Offset(3.5, -3.5),
         paint,
       );
     }
-    // العقد.
-    for (final node in exercise.nodes) {
-      final center = Offset(node.x * size.width, node.y * size.height);
-      final selected = node.id == selectedId;
-      final color = _nodeColor(node.id);
-      canvas.drawCircle(
-        center,
-        selected ? 22 : 18,
-        Paint()..color = color,
-      );
-      if (selected) {
-        canvas.drawCircle(
-          center,
-          26,
-          Paint()
-            ..color = const Color(0xFFFFB300)
-            ..strokeWidth = 3
-            ..style = PaintingStyle.stroke,
-        );
-      }
+  }
+
+  /// رمز الجهاز داخل المستطيل، مرسوم بخطوط Canvas (مش إيموجي ومش نص).
+  void _drawNodeIcon(Canvas canvas, String id) {
+    final white = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final whiteFill = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+    if (id == 'L' || id == 'N' || id == 'E') {
+      // المصدر: حرف واحد أبيض عريض — TextPainter بحرف واحد آمن في CanvasKit.
       final span = TextSpan(
-        text: node.label,
-        style: TextStyle(
-          color: dark ? const Color(0xFFEDEDED) : const Color(0xFF1A1A1A),
-          fontSize: 12,
+        text: id,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 20,
           fontWeight: FontWeight.bold,
         ),
       );
       final tp = TextPainter(
         text: span,
-        textDirection: TextDirection.rtl,
-        textAlign: TextAlign.center,
-      )..layout(maxWidth: 110);
-      tp.paint(
-        canvas,
-        Offset(center.dx - tp.width / 2, center.dy + 24),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    } else if (id.startsWith('sw-') ||
+        id.startsWith('s1-') ||
+        id.startsWith('s2-')) {
+      // مفتاح مفتوح: خط أفقي (ثابت) + خط مائل (متحرك) + نقطتا تلامس.
+      canvas.drawLine(const Offset(-14, 8), const Offset(14, 8), white);
+      canvas.drawLine(const Offset(-14, 8), const Offset(10, -10), white);
+      canvas.drawCircle(const Offset(-14, 8), 2.5, whiteFill);
+      canvas.drawCircle(const Offset(14, 8), 2.5, whiteFill);
+    } else if (id.startsWith('lamp-')) {
+      // لمبة: دائرة + أشعة قصيرة حولها.
+      canvas.drawCircle(const Offset(0, 1), 9, white);
+      for (final deg in <double>[-90, -150, -30, 180, 0]) {
+        final rad = deg * math.pi / 180;
+        final dir = Offset(math.cos(rad), math.sin(rad));
+        final from = const Offset(0, 1) + dir * 12;
+        final to = const Offset(0, 1) + dir * 16;
+        canvas.drawLine(from, to, white);
+      }
+    } else if (id.startsWith('so-')) {
+      // بريزة: نقطتان فوق + نقطة أرضي صغيرة تحت.
+      canvas.drawCircle(const Offset(-7, -5), 3.2, whiteFill);
+      canvas.drawCircle(const Offset(7, -5), 3.2, whiteFill);
+      canvas.drawCircle(const Offset(0, 10), 2.5, whiteFill);
+    } else if (id.startsWith('mcb-')) {
+      // قاطع: مستطيل صغير + خط عمودي (مفتاح القاطع).
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: 20,
+            height: 24,
+          ),
+          const Radius.circular(3),
+        ),
+        white,
       );
+      canvas.drawLine(const Offset(0, -12), const Offset(0, 12), white);
+    } else if (id.startsWith('cir')) {
+      // دائرة: دائرة صغيرة بخط متعرج جواها.
+      canvas.drawCircle(Offset.zero, 10, white);
+      final zig = Path()
+        ..moveTo(-7, 2)
+        ..lineTo(-3.5, -4)
+        ..lineTo(0, 4)
+        ..lineTo(3.5, -4)
+        ..lineTo(7, 2);
+      canvas.drawPath(zig, white);
+    } else {
+      // أي طرف تاني: دائرة صغيرة.
+      canvas.drawCircle(Offset.zero, 8, white);
+    }
+  }
+
+  /// ارسم عقدة واحدة كشكل جهاز (مستطيل مدور 52×40) مع رمزها وتسميتها.
+  void _drawNode(Canvas canvas, WireNode node, Size size) {
+    final center = Offset(node.x * size.width, node.y * size.height);
+    final selected = node.id == selectedId;
+    // العقدة المختارة تكبر بسيطاً.
+    final scale = selected ? 1.08 : 1.0;
+    final w = 52 * scale;
+    final h = 40 * scale;
+    final rect = Rect.fromCenter(center: center, width: w, height: h);
+    final color = _nodeColor(node.id);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(10)),
+      Paint()..color = color,
+    );
+    // حد فاتح في الليلي (وغامق خفيف في الفاتح) عشان الشكل يبان.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(10)),
+      Paint()
+        ..color = dark ? Colors.white54 : Colors.black26
+        ..strokeWidth = 1.5
+        ..style = PaintingStyle.stroke,
+    );
+    if (selected) {
+      // إطار كهرماني سميك حول العقدة المختارة.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          rect.inflate(4),
+          const Radius.circular(13),
+        ),
+        Paint()
+          ..color = const Color(0xFFFFB300)
+          ..strokeWidth = 3.5
+          ..style = PaintingStyle.stroke,
+      );
+    }
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(scale);
+    _drawNodeIcon(canvas, node.id);
+    canvas.restore();
+    // التسمية تحت الشكل بخط 11 وبعرض أقصى 90px عشان متتداخلش.
+    final span = TextSpan(
+      text: node.label,
+      style: TextStyle(
+        color: dark ? const Color(0xFFEDEDED) : const Color(0xFF1A1A1A),
+        fontSize: 11,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+    final tp = TextPainter(
+      text: span,
+      textDirection: TextDirection.rtl,
+      textAlign: TextAlign.center,
+    )..layout(maxWidth: 90);
+    tp.paint(
+      canvas,
+      Offset(center.dx - tp.width / 2, center.dy + h / 2 + 4),
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // التوصيلات المتوقعة الناقصة (الحل): أسلاك متقطعة كهرمانية باهتة.
+    if (showSolution) {
+      final madeKeys = made.map((p) => _pairKey(p.$1, p.$2)).toSet();
+      final solutionPaint = Paint()
+        ..color = const Color(0xFFFFB300).withOpacity(0.55)
+        ..strokeWidth = 3.5
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round;
+      for (final pair in exercise.expected) {
+        if (madeKeys.contains(_pairKey(pair.$1, pair.$2))) continue;
+        final a = _nodeById(pair.$1);
+        final b = _nodeById(pair.$2);
+        if (a == null || b == null) continue;
+        final path = _elbowPath(
+          Offset(a.x * size.width, a.y * size.height),
+          Offset(b.x * size.width, b.y * size.height),
+        );
+        _drawDashedPath(canvas, path, solutionPaint);
+      }
+    }
+    // الأسلاك المرسومة (زوايا قائمة).
+    for (final pair in made) {
+      final a = _nodeById(pair.$1);
+      final b = _nodeById(pair.$2);
+      if (a == null || b == null) continue;
+      final correct = isCorrectPair(exercise, pair.$1, pair.$2);
+      final path = _elbowPath(
+        Offset(a.x * size.width, a.y * size.height),
+        Offset(b.x * size.width, b.y * size.height),
+      );
+      if (correct) {
+        // الصح: بلون المصدر (فاز أحمر / نيوترال أزرق / أرضي أخضر).
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = _wireBaseColor(pair.$1, pair.$2)
+            ..strokeWidth = 4
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round,
+        );
+      } else {
+        // الغلط: سلك أحمر متقطع.
+        _drawDashedPath(
+          canvas,
+          path,
+          Paint()
+            ..color = const Color(0xFFC62828)
+            ..strokeWidth = 4
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+      // شارة الصح/الغلط عند منتصف السلك (وتوضّح أنه قابل للحذف).
+      _drawWireBadge(canvas, _pathMidpoint(path), correct);
+    }
+    // سلك المعاينة أثناء السحب: elbow باهت من العقدة لإصبع المستخدم.
+    if (previewFrom != null && previewTo != null && previewColor != null) {
+      _drawDashedPath(
+        canvas,
+        _elbowPath(previewFrom!, previewTo!),
+        Paint()
+          ..color = previewColor!.withOpacity(0.55)
+          ..strokeWidth = 3
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    // العقد (أشكال الأجهزة) فوق الأسلاك.
+    for (final node in exercise.nodes) {
+      _drawNode(canvas, node, size);
     }
   }
 

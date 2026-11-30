@@ -89,7 +89,7 @@ class _CalculatorsPageState extends State<CalculatorsPage> {
               trailing: const Icon(Icons.arrow_back_ios, size: 16),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => const LawsPage(),
+                  builder: (_) => LawsPage(state: widget.state),
                 ),
               ),
             ),
@@ -146,7 +146,8 @@ class _CalculatorsPageState extends State<CalculatorsPage> {
                   borderRadius: BorderRadius.circular(20),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => CalculatorScreen(def: calc),
+                      builder: (_) =>
+                          CalculatorScreen(def: calc, state: widget.state),
                     ),
                   ),
                   child: Padding(
@@ -216,9 +217,20 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     final saved = widget.state?.calcInputsFor(widget.def.id) ??
         <String, double>{};
     for (final field in widget.def.fields) {
-      final value = widget.initialValues?[field.key] ??
+      var value = widget.initialValues?[field.key] ??
           saved[field.key] ??
           field.def;
+      // حاسبة RCD: مدخل «يوجد أرضي؟» يتملي تلقائياً من اختيار
+      // المستخدم في الإعدادات — بس لو المستخدم لم يغيّره يدوياً
+      // من قبل (أي مفيش قيمة محفوظة له). القيمة المحفوظة أو الجاهزة
+      // من صفحة القوانين لها أولوية، والمدخل يفضل قابلاً للتعديل
+      // يدوياً بعد كده.
+      if (widget.def.id == 'rcd' &&
+          field.key == 'earth' &&
+          widget.initialValues?[field.key] == null &&
+          !saved.containsKey(field.key)) {
+        value = (widget.state?.withEarthing ?? true) ? 1.0 : 0.0;
+      }
       if (field.options != null) {
         _selectValues[field.key] = value;
       } else {
@@ -301,7 +313,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                     TextButton(
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => const LawsPage(),
+                          builder: (_) => LawsPage(state: widget.state),
                         ),
                       ),
                       child: const Text('شرح القانون كاملاً (إيه/امتى/ازاي)'),

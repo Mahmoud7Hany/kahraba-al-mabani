@@ -3,6 +3,7 @@
 // وازاي تستخدمه بالترتيب، ومثال بسيط بأرقام حقيقية — وبطاقة لكل
 // قانون مع زرار «جرّب الحاسبة» يفتح الحاسبة بالقيم الجاهزة.
 import 'package:flutter/material.dart';
+import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/calculators.dart';
 import '../../core/laws.dart';
@@ -10,7 +11,11 @@ import '../calculators/calculators_page.dart';
 
 /// صفحة قائمة القوانين.
 class LawsPage extends StatelessWidget {
-  const LawsPage({super.key});
+  const LawsPage({super.key, this.state});
+
+  /// الحالة (لتمريرها للحاسبة — تعبئة مدخل الأرضي من اختيار
+  /// المستخدم). قد تكون null عند الفتح من سياق بلا حالة.
+  final AppState? state;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +35,7 @@ class LawsPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          ...allLaws.map((law) => _LawCard(law: law)),
+          ...allLaws.map((law) => _LawCard(law: law, state: state)),
         ],
       ),
     );
@@ -39,8 +44,11 @@ class LawsPage extends StatelessWidget {
 
 /// بطاقة شرح قانون واحد.
 class _LawCard extends StatelessWidget {
-  const _LawCard({required this.law});
+  const _LawCard({required this.law, this.state});
   final LawInfo law;
+
+  /// الحالة (تُمرَّر للحاسبة — تعبئة مدخل الأرضي من اختيار المستخدم).
+  final AppState? state;
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +142,7 @@ class _LawCard extends StatelessWidget {
                       builder: (_) => CalculatorScreen(
                         def: def,
                         initialValues: law.presets,
+                        state: state,
                       ),
                     ),
                   );

@@ -101,7 +101,9 @@ class FoundingPlan {
 }
 
 /// خطوات التأسيس بالترتيب، وتتغير حسب نوع المشروع.
-List<FoundingStep> foundingSteps(String type) {
+/// [withEarthing] false تحذف خطوة التأريض تماماً، وتغيّر تفاصيل
+/// تجميع اللوحة (النيوترال فقط بلا أرضي).
+List<FoundingStep> foundingSteps(String type, {bool withEarthing = true}) {
   final steps = <FoundingStep>[
     const FoundingStep(
       title: 'المعاينة ورفع المقاسات',
@@ -162,16 +164,27 @@ List<FoundingStep> foundingSteps(String type) {
       details:
           'ركّب المفاتيح والبرايز والدوايات بعد التشطيب، واربط كل نقطة حسب مخططها، واختبر كل نقطة قبل تقفيل الوشوش.',
     ),
-    const FoundingStep(
+  ]);
+  // تجميع اللوحة: من غير أرضي يتربط النيوترال فقط على بارته.
+  steps.add(
+    FoundingStep(
       title: 'تجميع لوحة التوزيع',
-      details:
-          'جمّع القواطع في اللوحة حسب الدوائر، واربط النيوترال والأرضي على البارات المخصصة، واكتب اسم كل دائرة على اللوحة.',
+      details: withEarthing
+          ? 'جمّع القواطع في اللوحة حسب الدوائر، واربط النيوترال والأرضي على البارات المخصصة، واكتب اسم كل دائرة على اللوحة.'
+          : 'جمّع القواطع في اللوحة حسب الدوائر، واربط النيوترال على البارة المخصصة، واكتب اسم كل دائرة على اللوحة.',
     ),
-    const FoundingStep(
-      title: 'التأريض',
-      details:
-          'نفّذ التأريض بقضيب نحاس وسلك أرضي لكل الدوائر، وقِس مقاومته — الأرضي إلزامي لحماية الأجهزة والناس، والتفاضلي وحده لا يكفي.',
-    ),
+  );
+  // خطوة التأريض نفسها تظهر فقط لما المستخدم مختار بتوصيل أرضي.
+  if (withEarthing) {
+    steps.add(
+      const FoundingStep(
+        title: 'التأريض',
+        details:
+            'نفّذ التأريض بقضيب نحاس وسلك أرضي لكل الدوائر، وقِس مقاومته — الأرضي إلزامي لحماية الأجهزة والناس، والتفاضلي وحده لا يكفي.',
+      ),
+    );
+  }
+  steps.addAll(<FoundingStep>[
     const FoundingStep(
       title: 'الاختبار والقياس',
       details:
@@ -279,13 +292,16 @@ Map<String, int> estimatePoints(String type, int rooms, int floors) {
 }
 
 /// قائمة الخامات بكميات تتغير حسب الاختيار.
-List<MaterialItem> foundingMaterials(
-    String type, int rooms, int floors, Map<String, int> points) {
+/// [withEarthing] false تحذف خامات التأريض (السلك الأرضي وقضيب
+/// التأريض) من القائمة.
+List<MaterialItem> foundingMaterials(String type, int rooms, int floors,
+    Map<String, int> points,
+    {bool withEarthing = true}) {
   final switches = points['switch'] ?? 0;
   final sockets = points['socket'] ?? 0;
   final lamps = points['lamp'] ?? 0;
   final floorFactor = math.max(1, floors);
-  return <MaterialItem>[
+  final materials = <MaterialItem>[
     MaterialItem(
       name: 'ماسورة PVC 16 مم',
       unit: 'متر',
@@ -365,13 +381,22 @@ List<MaterialItem> foundingMaterials(
       note: 'التأريض إلزامي',
     ),
   ];
+  // من غير أرضي: تُحذف خامات التأريض من القائمة.
+  if (!withEarthing) {
+    materials.removeWhere((item) =>
+        item.name == 'سلك أرضي أخضر/أصفر 2.5 مم²' ||
+        item.name == 'قضيب تأريض نحاس + مشبك');
+  }
+  return materials;
 }
 
 /// توليد خطة التأسيس الكاملة من اختيارات المستخدم.
+/// [withEarthing] يُمرَّر للخطوات والخامات (افتراضياً بتوصيل أرضي).
 FoundingPlan generateFoundingPlan(
   String type, {
   required int rooms,
   required int floors,
+  bool withEarthing = true,
 }) {
   final safeRooms = rooms.clamp(1, 12);
   final safeFloors = floors.clamp(1, 5);
@@ -380,8 +405,9 @@ FoundingPlan generateFoundingPlan(
     type: type,
     rooms: safeRooms,
     floors: safeFloors,
-    steps: foundingSteps(type),
-    materials: foundingMaterials(type, safeRooms, safeFloors, points),
+    steps: foundingSteps(type, withEarthing: withEarthing),
+    materials: foundingMaterials(type, safeRooms, safeFloors, points,
+        withEarthing: withEarthing),
     circuits: foundingCircuits(type, safeRooms, safeFloors),
     pointEstimate: points,
   );

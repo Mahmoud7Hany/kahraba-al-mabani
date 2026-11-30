@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'accounts.dart';
 import 'calculator.dart';
 import 'jobs.dart';
+import 'projects.dart';
 
 /// معرّف صيغة النسخة الاحتياطية.
 const String backupFormatId = 'kahraba-backup';
@@ -67,6 +68,9 @@ class FullBackupData {
     required this.projectType,
     required this.rooms,
     required this.floors,
+    required this.savedProjects,
+    required this.activeProjectId,
+    required this.withEarthing,
     required this.jobPlans,
     required this.onboardingDone,
   });
@@ -113,6 +117,12 @@ class FullBackupData {
   final String projectType;
   final int rooms;
   final int floors;
+
+  /// المشاريع المحفوظة («مشاريعي») والنشط منها واختيار التأريض.
+  final List<SavedProject> savedProjects;
+  final String? activeProjectId;
+  final bool withEarthing;
+
   final List<JobPlan> jobPlans;
   final bool onboardingDone;
 }
@@ -197,6 +207,10 @@ Map<String, dynamic> fullBackupToJson(FullBackupData data) =>
         'projectType': data.projectType,
         'rooms': data.rooms,
         'floors': data.floors,
+        'savedProjects':
+            data.savedProjects.map((p) => p.toJson()).toList(),
+        'activeProjectId': data.activeProjectId,
+        'withEarthing': data.withEarthing,
         'jobs': data.jobPlans.map((j) => j.toJson()).toList(),
         'onboardingDone': data.onboardingDone,
       },
@@ -473,6 +487,23 @@ FullBackupData? parseFullBackup(String raw) {
     final projectType = _reqString(app, 'projectType');
     final rooms = _reqInt(app, 'rooms');
     final floors = _reqInt(app, 'floors');
+    // المشاريع المحفوظة واختيار التأريض: حقول جديدة (1.4.0) —
+    // نسخة قديمة من غيرها تُقبل بقيم افتراضية بدل رفض الملف كله،
+    // وعنصر مشروع تالف يُتخطَّى بدل رفض النسخة.
+    final savedProjects = <SavedProject>[];
+    final rawProjects = app['savedProjects'];
+    if (rawProjects is List) {
+      for (final e in rawProjects) {
+        if (e is! Map<String, dynamic>) continue;
+        try {
+          savedProjects.add(SavedProject.fromJson(e));
+        } catch (_) {}
+      }
+    }
+    final activeProjectId = _optString(app, 'activeProjectId');
+    final withEarthingRaw = app['withEarthing'];
+    final withEarthing =
+        withEarthingRaw is bool ? withEarthingRaw : true;
     final rawPlans = _reqList(app, 'jobs');
     final jobPlans = <JobPlan>[];
     for (var i = 0; i < rawPlans.length; i++) {
@@ -521,6 +552,9 @@ FullBackupData? parseFullBackup(String raw) {
       projectType: projectType,
       rooms: rooms,
       floors: floors,
+      savedProjects: savedProjects,
+      activeProjectId: activeProjectId,
+      withEarthing: withEarthing,
       jobPlans: jobPlans,
       onboardingDone: onboardingDone,
     );

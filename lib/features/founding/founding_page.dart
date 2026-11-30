@@ -8,6 +8,7 @@ import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/billing.dart';
 import '../../core/founding.dart';
+import '../../core/projects.dart';
 import '../billing/billing_page.dart';
 
 /// صفحة معالج التأسيس.
@@ -23,6 +24,12 @@ class _FoundingPageState extends State<FoundingPage> {
   String _type = 'apartment';
   int _rooms = 3;
   int _floors = 1;
+  // اختيار التأريض: بتوصيل أرضي (الافتراضي) أو من غير أرضي.
+  bool _withEarthing = true;
+  // اسم المشروع (يُملأ تلقائياً بالاسم المشتق وقابل للتعديل).
+  late final TextEditingController _nameController;
+  // هل عدّل المستخدم الاسم يدوياً؟ لو لا، يتحدث تلقائياً مع الاختيارات.
+  bool _nameEdited = false;
   late FoundingPlan _plan;
   List<bool> _stepsDone = <bool>[];
 
@@ -41,19 +48,51 @@ class _FoundingPageState extends State<FoundingPage> {
       _rooms = widget.state.rooms;
       _floors = widget.state.floors;
     }
+    // اختيار التأريض المحفوظ (الافتراضي: بتوصيل أرضي).
+    _withEarthing = widget.state.withEarthing;
+    _nameController = TextEditingController(
+      text: defaultProjectName(_type, _rooms, DateTime.now()),
+    );
     _regenerate();
   }
 
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  /// يحدّث نص حقل الاسم بالاسم المشتق — بس لو المستخدم
+  /// ما عدّلش الاسم يدوياً (الاسم المعدَّل ملكه ولا يُمس).
+  void _refreshDerivedName() {
+    if (!_nameEdited) {
+      _nameController.text =
+          defaultProjectName(_type, _rooms, DateTime.now());
+    }
+  }
+
   void _regenerate() {
-    _plan = generateFoundingPlan(_type, rooms: _rooms, floors: _floors);
+    _plan = generateFoundingPlan(
+      _type,
+      rooms: _rooms,
+      floors: _floors,
+      withEarthing: _withEarthing,
+    );
     _stepsDone = List<bool>.filled(_plan.steps.length, false);
   }
 
   void _saveProject() {
-    widget.state.setProject(_type, _rooms, _floors);
+    // الاسم بعد trim؛ ولو فاضي يُستخدم الاسم المشتق.
+    final typed = _nameController.text.trim();
+    final name = typed.isEmpty
+        ? defaultProjectName(_type, _rooms, DateTime.now())
+        : typed;
+    final saved = widget.state.saveProject(name: name);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('تم حفظ مشروعك — الحاسبات والقوائم مظبوطة عليه'),
+      SnackBar(
+        content: Text(
+          'تم حفظ مشروع «${saved.name}» — الحاسبات والقوائم مظبوطة عليه',
+        ),
       ),
     );
   }
@@ -100,6 +139,7 @@ class _FoundingPageState extends State<FoundingPage> {
                       _floors = 1;
                     }
                     _regenerate();
+                    _refreshDerivedName();
                   }),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -148,6 +188,7 @@ class _FoundingPageState extends State<FoundingPage> {
             onChanged: (v) => setState(() {
               _rooms = v;
               _regenerate();
+              _refreshDerivedName();
             }),
           ),
           if (_type == 'house' || _type == 'villa') ...<Widget>[
@@ -160,10 +201,61 @@ class _FoundingPageState extends State<FoundingPage> {
               onChanged: (v) => setState(() {
                 _floors = v;
                 _regenerate();
+                _refreshDerivedName();
               }),
             ),
           ],
           const SizedBox(height: 16),
+          // اختيار التأريض — بنفس نمط بطاقات الأنواع.
+          const Text(
+            'التأريض',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _EarthingCard(
+                  selected: _withEarthing,
+                  icon: Icons.electrical_services,
+                  title: 'بتوصيل أرضي',
+                  desc: 'المعيار الآمن — تأريض لكل الدوائر',
+                  onTap: () => setState(() {
+                    _withEarthing = true;
+                    widget.state.setWithEarthing(true);
+                    _regenerate();
+                  }),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _EarthingCard(
+                  selected: !_withEarthing,
+                  icon: Icons.electrical_services_outlined,
+                  title: 'من غير أرضي',
+                  desc: 'من غير تأريض — الـ RCD حماية إضافية فقط',
+                  onTap: () => setState(() {
+                    _withEarthing = false;
+                    widget.state.setWithEarthing(false);
+                    _regenerate();
+                  }),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // اسم المشروع — مليان تلقائياً بالاسم المشتق وقابل للتعديل.
+          TextField(
+            controller: _nameController,
+            onChanged: (_) => _nameEdited = true,
+            decoration: const InputDecoration(
+              labelText: 'اسم المشروع',
+              hintText: 'مثال: شقة — 3 غرف — 30/11/2026',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.label_outline),
+            ),
+          ),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
@@ -286,14 +378,18 @@ class _FoundingPageState extends State<FoundingPage> {
           const SizedBox(height: 12),
           Card(
             color: AppColors.warningBg(context),
-            child: const ListTile(
-              leading: Icon(Icons.warning, color: AppColors.warning),
-              title: Text(
+            child: ListTile(
+              leading: const Icon(Icons.warning, color: AppColors.warning),
+              title: const Text(
                 'تنبيه سلامة',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
+              // النص يتغير مع اختيار التأريض — وفي الحالتين: الـ RCD
+              // حماية إضافية فقط وليس بديلاً عن الأرضي أبداً.
               subtitle: Text(
-                'الأرضي إلزامي في كل دائرة، والقاطع التفاضلي RCD حماية إضافية فقط وليس بديلاً عن الأرضي.',
+                _withEarthing
+                    ? 'الأرضي إلزامي في كل دائرة، والقاطع التفاضلي RCD حماية إضافية فقط وليس بديلاً عن الأرضي.'
+                    : 'اخترت التوصيل من غير أرضي — انتبه: الأرضي هو المعيار الآمن، والـ RCD حماية إضافية فقط وليس بديلاً عن الأرضي، وجهاز من غير أرضي مش آمن.',
               ),
             ),
           ),
@@ -312,6 +408,68 @@ class _FoundingPageState extends State<FoundingPage> {
         'data' => 'داتا',
         _ => id,
       };
+}
+
+/// بطاقة اختيار التأريض — بنفس نمط بطاقات الأنواع
+/// (المختارة بلون primary ونص أبيض).
+class _EarthingCard extends StatelessWidget {
+  const _EarthingCard({
+    required this.selected,
+    required this.icon,
+    required this.title,
+    required this.desc,
+    required this.onTap,
+  });
+  final bool selected;
+  final IconData icon;
+  final String title;
+  final String desc;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: selected ? AppColors.primary : null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(
+                icon,
+                color: selected
+                    ? Colors.white
+                    : AppColors.primaryText(context),
+                size: 28,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: selected ? Colors.white : null,
+                ),
+              ),
+              Text(
+                desc,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: selected
+                      ? Colors.white70
+                      : Theme.of(context).textTheme.bodySmall?.color,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// صف اختيار عددي (زرار - و +).

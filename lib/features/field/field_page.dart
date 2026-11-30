@@ -197,25 +197,34 @@ class FieldPage extends StatelessWidget {
           const SizedBox(height: 8),
           ...maintenanceReminders.map((rem) {
             final doneDate = state.maintenanceDoneDate(rem.id);
-            return Card(
-              child: ListTile(
-                leading: const Icon(Icons.event_repeat,
-                    color: AppColors.primary),
-                title: Text(rem.title),
-                subtitle: Text(
-                  '${rem.desc}\nكل ${rem.intervalMonths} ${rem.intervalMonths == 1 ? 'شهر' : 'أشهر'}${doneDate == null ? '' : ' • آخر مرة: $doneDate'}',
-                ),
-                isThreeLine: true,
-                trailing: OutlinedButton(
-                  onPressed: () {
-                    state.markMaintenanceDone(rem.id);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('تم تسجيل الصيانة اليوم'),
-                      ),
-                    );
-                  },
-                  child: const Text('تم'),
+            // تذكير قياس التأريض يتبهت ويتعطّل لما المستخدم مختار
+            // من غير أرضي (بدل ما يتمسح) — باقي التذكيرات طبيعية.
+            final isEarthReminder =
+                !state.withEarthing && rem.id == 'earth-check';
+            return Opacity(
+              opacity: isEarthReminder ? 0.45 : 1.0,
+              child: Card(
+                child: ListTile(
+                  leading: const Icon(Icons.event_repeat,
+                      color: AppColors.primary),
+                  title: Text(rem.title),
+                  subtitle: Text(
+                    '${rem.desc}\nكل ${rem.intervalMonths} ${rem.intervalMonths == 1 ? 'شهر' : 'أشهر'}${doneDate == null ? '' : ' • آخر مرة: $doneDate'}${isEarthReminder ? '\nمش مطبق — من غير أرضي' : ''}',
+                  ),
+                  isThreeLine: true,
+                  trailing: OutlinedButton(
+                    onPressed: isEarthReminder
+                        ? null
+                        : () {
+                            state.markMaintenanceDone(rem.id);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('تم تسجيل الصيانة اليوم'),
+                              ),
+                            );
+                          },
+                    child: const Text('تم'),
+                  ),
                 ),
               ),
             );

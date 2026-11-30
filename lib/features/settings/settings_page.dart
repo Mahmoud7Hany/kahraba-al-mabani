@@ -81,6 +81,47 @@ class _SettingsPageState extends State<SettingsPage> {
   /// الحقول تلقائياً — فلا تعود خانة شايفة قيمة قديمة أبداً.
   void _onStateChanged() => _syncControllersFromState();
 
+  /// بطاقة اختيار التأريض في خطط الشغل: المختارة بلون primary ونص
+  /// أبيض، والضغط يحفظ الاختيار ويحدّث البطاقات فوراً.
+  Widget _earthingOptionCard({
+    required bool value,
+    required String title,
+    required String desc,
+  }) {
+    final selected = widget.state.withEarthing == value;
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
+    return Card(
+      color: selected ? AppColors.primary : null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () {
+          widget.state.setWithEarthing(value);
+          setState(() {});
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: selected ? onPrimary : null,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                desc,
+                style: TextStyle(color: selected ? onPrimary : null),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _pickLogo() async {
     try {
       // منتقي ملفات المتصفح نفسه (package:web) بدل FilePicker —
@@ -406,6 +447,25 @@ class _SettingsPageState extends State<SettingsPage> {
           subtitle: const Text('الافتراضي: أرقام لاتينية (123)'),
           value: state.arabicDigits,
           onChanged: state.setArabicDigits,
+        ),
+        const Divider(),
+        const Text('التأريض في خطط الشغل',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        // اختيار التأريض: يحدد هل خطط التأسيس والخامات والحاسبات
+        // والقوائم تشمل التأريض أم لا (الـ RCD حماية إضافية فقط
+        // وليس بديلاً عن الأرضي في كل الأحوال).
+        _earthingOptionCard(
+          value: true,
+          title: 'بتوصيل أرضي',
+          desc: 'المعيار الآمن — تأريض لكل الدوائر',
+        ),
+        const SizedBox(height: 8),
+        _earthingOptionCard(
+          value: false,
+          title: 'من غير أرضي',
+          desc:
+              'الخطة والخامات من غير تأريض — الـ RCD حماية إضافية فقط وليس بديلاً عن الأرضي',
         ),
         const Divider(),
         const Text('البيانات',
