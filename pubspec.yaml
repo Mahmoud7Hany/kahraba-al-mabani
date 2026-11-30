@@ -3,7 +3,7 @@
 name: kahraba_al_mabani
 description: "موسوعة مصرية تعليمية في كهرباء المباني — من الصفر للاحتراف. تعمل دون إنترنت."
 publish_to: 'none'
-version: 1.3.2+11
+version: 1.3.3+12
 
 environment:
   sdk: ^3.5.4
@@ -19,7 +19,6 @@ dependencies:
   pdf: ^3.11.3
   printing: ^5.14.3
   url_launcher: ^6.3.1
-  file_picker: ^11.0.3
   http: ^1.6.0
   # web: تنزيل ملف النسخة الاحتياطية ومشاركته عبر Web Share API
   # (بديل FilePicker.saveFile الذي كان يفشل على الموبايل).

@@ -4,6 +4,7 @@
 // (ثانيتان) بدل فوري — الإلغاء الفوري كان يبطل التنزيل على الموبايل
 // قبل أن يبدأ المتصفح بتحميله. المشاركة عبر Web Share API.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
@@ -32,8 +33,79 @@ Future<bool> downloadTextFile(String fileName, Uint8List bytes) async {
   }
 }
 
-/// هل يدعم المتصفح مشاركة ملفات عبر Web Share API؟ (موبايل كروم
-/// وسفاري عادةً؛ متصفحات سطح المكتب غالباً لا).
+/// يفتح منتقي ملفات المتصفح (input file مخفي في الصفحة) ويرجّع
+/// بايتات الملف المختار، أو null لو ألغى المستخدم أو فشلت القراءة.
+/// (بديل FilePicker.pickFiles — نسخته للويب بترمي استثناء في بناء
+/// الـ release على الموقع الحي فمنتقي الملفات مبيفتحش أصلاً،
+/// والضغطة بتضيع من غير أي رسالة.)
+Future<Uint8List?> pickFileBytes({required String accept}) async {
+  try {
+    final input = web.HTMLInputElement()
+      ..type = 'file'
+      ..accept = accept;
+    input.style.display = 'none';
+    web.document.body?.appendChild(input);
+    final completer = Completer<Uint8List?>();
+    var picked = false;
+    late final StreamSubscription<web.Event> changeSub;
+    // إلغاء المستخدم: حوار اختيار الملف بيتقفل من غير اختيار
+    // فالنافذة بترجع لها الفوكس من غير حدث change — بعد مهلة
+    // قصيرة نعتبرها إلغاء (لو اختار ملفاً فـ picked=true فلا أثر).
+    // package:web مفيهوش onFocus على Window فبنستخدم
+    // addEventListener مباشرة (ونحتفظ بنفس كائن JSFunction
+    // للإضافة والإزالة — كل استدعاء لـ toJS بيعمل كائن جديد).
+    late final JSFunction jsOnFocus;
+    Future<void> cleanup() async {
+      await changeSub.cancel();
+      web.window.removeEventListener('focus', jsOnFocus);
+      input.remove();
+    }
+
+    void onWindowFocus(web.Event _) async {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (!picked && !completer.isCompleted) {
+        await cleanup();
+        completer.complete(null);
+      }
+    }
+
+    jsOnFocus = onWindowFocus.toJS;
+    changeSub = input.onChange.listen((_) async {
+      picked = true;
+      final file = input.files?.item(0);
+      if (file == null) {
+        await cleanup();
+        if (!completer.isCompleted) completer.complete(null);
+        return;
+      }
+      try {
+        final jsBuffer = await file.arrayBuffer().toDart;
+        final bytes = jsBuffer.toDart.asUint8List();
+        await cleanup();
+        if (!completer.isCompleted) completer.complete(bytes);
+      } catch (_) {
+        await cleanup();
+        if (!completer.isCompleted) completer.complete(null);
+      }
+    });
+    web.window.addEventListener('focus', jsOnFocus);
+    input.click();
+    return completer.future;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// منتقي ملفات يرجّع نص الملف المختار (للنسخة الاحتياطية JSON).
+Future<String?> pickFileText({required String accept}) async {
+  final bytes = await pickFileBytes(accept: accept);
+  if (bytes == null) return null;
+  try {
+    return utf8.decode(bytes);
+  } catch (_) {
+    return null;
+  }
+}
 bool get canShareTextFile {
   try {
     final probe = web.File(

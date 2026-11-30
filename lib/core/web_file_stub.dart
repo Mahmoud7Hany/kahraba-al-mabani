@@ -8,3 +8,7 @@ Future<bool> downloadTextFile(String fileName, Uint8List bytes) async =>
 bool get canShareTextFile => false;
 
 Future<bool> shareTextFile(String fileName, Uint8List bytes) async => false;
+
+Future<Uint8List?> pickFileBytes({required String accept}) async => null;
+
+Future<String?> pickFileText({required String accept}) async => null;

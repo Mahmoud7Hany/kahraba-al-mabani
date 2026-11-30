@@ -3,7 +3,6 @@
 // الفاتورة (عنوان واسم مهني وتليفون ولوجو وعملة)، نسخة احتياطية
 // كاملة واستعادة، فحص التحديثات، مسح التقدم، عن التطبيق.
 import 'dart:convert';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -55,11 +54,10 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _pickLogo() async {
     try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.image,
-        withData: true,
-      );
-      final bytes = result?.files.single.bytes;
+      // منتقي ملفات المتصفح نفسه (package:web) بدل FilePicker —
+      // نسخة FilePicker للويب بترمي استثناء في بناء الـ release
+      // فالمنتقي مبيفتحش أصلاً على الموقع الحي.
+      final bytes = await pickFileBytes(accept: 'image/*');
       if (bytes == null) return;
       if (bytes.length > 500 * 1024) {
         if (!mounted) return;
@@ -242,33 +240,11 @@ class _SettingsPageState extends State<SettingsPage> {
   /// أي تغيير، ثم حوار تأكيد واضح (استبدال)، ثم الاستعادة.
   Future<void> _importFullBackup() async {
     final state = widget.state;
-    final result = await FilePicker.pickFiles(
-      dialogTitle: 'استعادة من ملف نسخة احتياطية',
-      type: FileType.custom,
-      allowedExtensions: <String>['json'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final bytes = result.files.single.bytes;
-    if (bytes == null || bytes.isEmpty) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('تعذّر قراءة الملف — تأكد أنه ملف JSON سليم')),
-      );
-      return;
-    }
-    late final String text;
-    try {
-      text = utf8.decode(bytes);
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('تعذّر قراءة الملف — تأكد أنه ملف JSON سليم')),
-      );
-      return;
-    }
+    // منتقي ملفات المتصفح نفسه (package:web) بدل FilePicker —
+    // نسخة FilePicker للويب بترمي استثناء في بناء الـ release
+    // فالمنتقي مبيفتحش أصلاً على الموقع الحي.
+    final text = await pickFileText(accept: '.json');
+    if (text == null) return;
     // التحقق أولاً — قبل أي تغيير في البيانات الحالية.
     final parsed = parseFullBackup(text);
     if (!mounted) return;
