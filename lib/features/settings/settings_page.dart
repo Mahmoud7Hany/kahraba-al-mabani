@@ -92,7 +92,7 @@ class SettingsPage extends StatelessWidget {
         const ListTile(
           leading: Icon(Icons.info),
           title: Text('كهرباء المباني: من الصفر للاحتراف'),
-          subtitle: Text('الإصدار 1.1.0 • موسوعة تعليمية تعمل دون إنترنت'),
+          subtitle: Text('الإصدار 1.2.0 • موسوعة تعليمية تعمل دون إنترنت'),
         ),
         Card(
           color: AppColors.warningBg(context),

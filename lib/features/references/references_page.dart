@@ -6,8 +6,11 @@ import '../../app/theme.dart';
 import '../../data/content.dart';
 
 /// صفحة المراجع السريعة.
+/// [embedded] = true عندما تكون تبويباً داخل الـ Shell (بلا Scaffold
+/// أو AppBar خاصين بها) — false عند فتحها كصفحة مستقلة.
 class ReferencesPage extends StatefulWidget {
-  const ReferencesPage({super.key});
+  const ReferencesPage({super.key, this.embedded = false});
+  final bool embedded;
 
   @override
   State<ReferencesPage> createState() => _ReferencesPageState();
@@ -51,17 +54,15 @@ class _ReferencesPageState extends State<ReferencesPage> {
   @override
   Widget build(BuildContext context) {
     final refs = _refs;
-    return Scaffold(
-      appBar: AppBar(title: const Text('مراجع سريعة')),
-      body: refs == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-              children: <Widget>[
-                const Text('أرقام الطوارئ',
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
+    final body = refs == null
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+            children: <Widget>[
+              const Text('أرقام الطوارئ',
+                  style:
+                      TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
                 ...(refs['emergencyNumbers'] as List).map((e) {
                   final item = e as Map<String, dynamic>;
                   final isElectric = item['number'] == '121';
@@ -197,7 +198,11 @@ class _ReferencesPageState extends State<ReferencesPage> {
                           ),
                         )),
               ],
-            ),
+            );
+    if (widget.embedded) return body;
+    return Scaffold(
+      appBar: AppBar(title: const Text('مراجع سريعة')),
+      body: body,
     );
   }
 }

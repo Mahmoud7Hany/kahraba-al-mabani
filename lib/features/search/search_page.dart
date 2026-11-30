@@ -144,6 +144,9 @@ class _SearchPageState extends State<SearchPage> {
             text: title.substring(start, end),
             style: const TextStyle(
               backgroundColor: Colors.amber,
+              // أسود على الكهرماني في الحالتين — النص الفاتح
+              // في الغامق لا يُقرأ على خلفية كهرمانية.
+              color: Colors.black,
               fontWeight: FontWeight.bold,
             ),
           ),

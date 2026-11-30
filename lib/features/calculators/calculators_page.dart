@@ -360,7 +360,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           }),
           if (_error != null)
             Card(
-              color: Colors.red.shade50,
+              color: AppColors.dangerBg(context),
               child: ListTile(
                 leading: const Icon(Icons.error, color: AppColors.danger),
                 title: Text(_error!),
@@ -413,7 +413,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             if (_result!.warning != null) ...<Widget>[
               const SizedBox(height: 8),
               Card(
-                color: Colors.orange.shade50,
+                color: AppColors.warningBg(context),
                 child: ListTile(
                   leading:
                       const Icon(Icons.warning, color: AppColors.warning),

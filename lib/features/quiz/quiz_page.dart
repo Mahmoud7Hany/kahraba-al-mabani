@@ -139,9 +139,19 @@ class _QuizPageState extends State<QuizPage> {
               Color? color;
               if (_answered) {
                 if (i == q.answer) {
-                  color = Colors.green.shade100;
+                  // إجابة صحيحة: خلفية خضراء فاتحة في الفاتح،
+                  // وخضراء داكنة في الغامق (الفاتحة مع نص فاتح لا تُقرأ).
+                  color = AppColors.adaptive(
+                    context,
+                    Colors.green.shade100,
+                    const Color(0xFF1B3A1F),
+                  );
                 } else if (i == _selected) {
-                  color = Colors.red.shade100;
+                  color = AppColors.adaptive(
+                    context,
+                    Colors.red.shade100,
+                    const Color(0xFF4A1A1A),
+                  );
                 }
               }
               return Card(
@@ -156,9 +166,10 @@ class _QuizPageState extends State<QuizPage> {
             if (_answered) ...<Widget>[
               const SizedBox(height: 16),
               Card(
-                color: Colors.blue.shade50,
+                color: AppColors.infoBg(context),
                 child: ListTile(
-                  leading: const Icon(Icons.info, color: Colors.blue),
+                  leading: Icon(Icons.info,
+                      color: AppColors.primaryText(context)),
                   title: const Text('الشرح'),
                   subtitle: Text(q.explain),
                 ),

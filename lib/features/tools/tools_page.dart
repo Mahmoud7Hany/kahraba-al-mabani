@@ -6,6 +6,7 @@ import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../data/content.dart';
 import '../billing/billing_page.dart';
+import '../calculators/calculators_page.dart';
 import '../field/field_page.dart';
 import '../jobs/jobs_page.dart';
 
@@ -50,6 +51,17 @@ class _ToolsPageState extends State<ToolsPage> {
     return '';
   }
 
+  void _pushCalculators() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('الحاسبات')),
+          body: CalculatorsPage(state: widget.state),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
@@ -57,6 +69,20 @@ class _ToolsPageState extends State<ToolsPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: <Widget>[
+        const Text('الحاسبات التقنية',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.calculate, color: AppColors.primary),
+            title: const Text('الحاسبات (15 حاسبة)'),
+            subtitle: const Text(
+                'أحمال، أسلاك، قواطع، تأريض، إنارة، ومقايسة — مع شرح كل قانون'),
+            trailing: const Icon(Icons.arrow_back_ios, size: 16),
+            onTap: _pushCalculators,
+          ),
+        ),
+        const SizedBox(height: 16),
         const Text('شغلي',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
@@ -177,12 +203,14 @@ class _ToolsPageState extends State<ToolsPage> {
         const Text('المشاريع (BOQ)',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
-        const Card(
+        Card(
           child: ListTile(
-            leading: Icon(Icons.business_center, color: AppColors.primary),
-            title: Text('مقايسة سريعة'),
-            subtitle: Text(
-                'استخدم حاسبة المقايسة (BOQ) من تبويب الحاسبات لحساب الكميات والتكلفة التقديرية لمشروعك'),
+            leading: const Icon(Icons.business_center, color: AppColors.primary),
+            title: const Text('مقايسة سريعة'),
+            subtitle: const Text(
+                'حاسبة المقايسة (BOQ) من قسم الحاسبات التقنية بالأعلى: الكميات والتكلفة التقديرية لمشروعك'),
+            trailing: const Icon(Icons.arrow_back_ios, size: 16),
+            onTap: _pushCalculators,
           ),
         ),
       ],

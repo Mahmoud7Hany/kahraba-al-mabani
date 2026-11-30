@@ -11,14 +11,13 @@ import '../../core/brand.dart';
 import '../../core/calculators.dart';
 import '../../core/founding.dart';
 import '../../data/content.dart';
-import '../billing/billing_page.dart';
+import '../calculators/calculators_page.dart';
 import '../diagrams/diagrams_page.dart';
 import '../field/field_page.dart';
 import '../founding/founding_page.dart';
 import '../jobs/jobs_page.dart';
 import '../laws/laws_page.dart';
 import '../models/models_page.dart';
-import '../references/references_page.dart';
 import '../training/training_page.dart';
 
 /// الصفحة الرئيسية للتطبيق.
@@ -57,6 +56,19 @@ class _HomePageState extends State<HomePage> {
   void _push(Widget page) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => page),
+    );
+  }
+
+  /// الحاسبات التقنية (15 حاسبة) تُفتح كصفحة مستقلة من تبويب الأدوات،
+  /// لأن تبويب «الحاسب» في الشريط السفلي هو قسم المحاسبة.
+  void _pushCalculators() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('الحاسبات')),
+          body: CalculatorsPage(state: widget.state),
+        ),
+      ),
     );
   }
 
@@ -224,7 +236,7 @@ class _HomePageState extends State<HomePage> {
               icon: Icons.account_balance_wallet,
               title: 'محاسبة الزبون',
               subtitle: 'حاسبة النقط وتكلفة الشغل والاتفاق',
-              onTap: () => _push(BillingPage(state: state)),
+              onTap: () => widget.onTab(2),
             ),
             _FeatureCard(
               icon: Icons.schema,
@@ -279,17 +291,13 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height: 20),
         _SectionTitle(
           title: 'حاسبة سريعة — قانون أوم',
-          onTap: () => widget.onTab(2),
+          onTap: _pushCalculators,
         ),
         const _QuickOhmCard(),
         const SizedBox(height: 20),
         _SectionTitle(
           title: 'مراجع سريعة',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const ReferencesPage(),
-            ),
-          ),
+          onTap: () => widget.onTab(4),
         ),
         Card(
           child: ListTile(
@@ -298,11 +306,7 @@ class _HomePageState extends State<HomePage> {
             subtitle: const Text(
                 '123 إسعاف • 121 طوارئ كهرباء • 122 شرطة • 180 حماية مدنية'),
             trailing: const Icon(Icons.arrow_back_ios, size: 16),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const ReferencesPage(),
-              ),
-            ),
+            onTap: () => widget.onTab(4),
           ),
         ),
         const SizedBox(height: 8),
@@ -311,7 +315,7 @@ class _HomePageState extends State<HomePage> {
             leading: const Icon(Icons.calculate, color: AppColors.amber),
             title: const Text('كل الحاسبات (15 حاسبة)'),
             trailing: const Icon(Icons.arrow_back_ios, size: 16),
-            onTap: () => widget.onTab(2),
+            onTap: _pushCalculators,
           ),
         ),
       ],

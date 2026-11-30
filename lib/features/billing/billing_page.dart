@@ -12,9 +12,13 @@ import '../../core/billing.dart';
 import '../jobs/jobs_page.dart';
 
 /// صفحة محاسبة الزبون.
+/// [embedded] = true عندما تكون تبويباً داخل الـ Shell (بلا Scaffold
+/// أو AppBar خاصين بها، لأن الـ Shell يوفرهما) — false عند فتحها
+/// كصفحة مستقلة من الرئيسية أو من أدوات الشغل.
 class BillingPage extends StatefulWidget {
-  const BillingPage({super.key, required this.state});
+  const BillingPage({super.key, required this.state, this.embedded = false});
   final AppState state;
+  final bool embedded;
 
   @override
   State<BillingPage> createState() => _BillingPageState();
@@ -132,9 +136,7 @@ class _BillingPageState extends State<BillingPage> {
   Widget build(BuildContext context) {
     final state = widget.state;
     final totalPoints = pointsCountTotal(state.pointCounts);
-    return Scaffold(
-      appBar: AppBar(title: const Text('محاسبة الزبون وحساب الشغل')),
-      body: ListView(
+    final body = ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[
           Card(
@@ -455,7 +457,11 @@ class _BillingPageState extends State<BillingPage> {
             ),
           ),
         ],
-      ),
+      );
+    if (widget.embedded) return body;
+    return Scaffold(
+      appBar: AppBar(title: const Text('محاسبة الزبون وحساب الشغل')),
+      body: body,
     );
   }
 }

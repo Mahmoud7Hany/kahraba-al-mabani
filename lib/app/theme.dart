@@ -147,7 +147,105 @@ ThemeData buildTheme({required bool dark}) {
       labelStyle: TextStyle(
         color: dark ? AppColors.darkText : const Color(0xFF1A1A1A),
       ),
-      secondaryLabelStyle: const TextStyle(color: Colors.white),
+      // نص الشريحة المختارة: أبيض على الأزرق في الفاتح،
+      // وأسود على الكهرماني في الغامق (أبيض على كهرماني لا يُقرأ).
+      secondaryLabelStyle: TextStyle(
+        color: dark ? Colors.black : Colors.white,
+      ),
+    ),
+    // مفاتيح واختيارات: كهرماني للمفعّل في الحالتين، ومسارات
+    // متباينة مع الخلفية فلا تختفي في الغامق.
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.amber;
+        }
+        return dark ? const Color(0xFF9E9E9E) : const Color(0xFF757575);
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.amber.withOpacity(0.5);
+        }
+        return dark ? const Color(0xFF424242) : const Color(0xFFBDBDBD);
+      }),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.amber;
+        }
+        return null;
+      }),
+      checkColor: WidgetStateProperty.all(Colors.black),
+      side: BorderSide(
+        color: dark ? AppColors.darkTextSecondary : Colors.grey,
+        width: 1.5,
+      ),
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.amber;
+        }
+        return dark ? AppColors.darkTextSecondary : Colors.grey;
+      }),
+    ),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: AppColors.amber,
+      inactiveTrackColor:
+          dark ? const Color(0xFF424242) : const Color(0xFFBDBDBD),
+      thumbColor: AppColors.amber,
+      valueIndicatorColor: AppColors.amber,
+      valueIndicatorTextStyle: const TextStyle(color: Colors.black),
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: dark ? AppColors.primaryLight : AppColors.primary,
+      textColor: dark ? AppColors.darkText : const Color(0xFF1A1A1A),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: dark ? AppColors.amber : AppColors.primary,
+        foregroundColor: dark ? Colors.black : Colors.white,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: dark ? AppColors.primaryLight : AppColors.primary,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: dark ? AppColors.primaryLight : AppColors.primary,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return dark ? AppColors.amber : AppColors.primary;
+          }
+          return null;
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return dark ? Colors.black : Colors.white;
+          }
+          return dark ? AppColors.darkText : const Color(0xFF1A1A1A);
+        }),
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: dark ? AppColors.darkSurface : Colors.white,
+      textStyle: TextStyle(
+        color: dark ? AppColors.darkText : const Color(0xFF1A1A1A),
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: dark ? AppColors.darkSurface : Colors.white,
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: dark ? AppColors.amber : AppColors.primary,
+      foregroundColor: dark ? Colors.black : Colors.white,
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: AppColors.amber,

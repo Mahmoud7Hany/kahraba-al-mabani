@@ -10,10 +10,11 @@ import 'app/app_state.dart';
 import 'app/theme.dart';
 import 'core/brand.dart';
 import 'data/content.dart';
-import 'features/calculators/calculators_page.dart';
+import 'features/billing/billing_page.dart';
 import 'features/home/home_page.dart';
 import 'features/library/library_page.dart';
 import 'features/reader/reader_page.dart';
+import 'features/references/references_page.dart';
 import 'features/search/search_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/tools/tools_page.dart';
@@ -191,7 +192,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
-                        Icon(icon, size: 96, color: const Color(0xFF0D47A1)),
+                        Icon(icon,
+                            size: 96,
+                            color: AppColors.primaryText(context)),
                         const SizedBox(height: 24),
                         Text(
                           title,
@@ -259,7 +262,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-/// الـ Shell: التبويبات الخمسة (الرئيسية، المكتبة، الحاسبات، أدواتي، الإعدادات).
+/// الـ Shell: التبويبات الخمسة (الرئيسية، الموسوعة، الحاسب، الأدوات،
+/// المراجع). الإعدادات ليست تبويباً — تُفتح بزر الترس في الشريط العلوي.
+/// أي شاشة على بُعد خطوتين كحد أقصى من الرئيسية (v1.2.0).
 class Shell extends StatefulWidget {
   const Shell({super.key, required this.state});
   final AppState state;
@@ -284,6 +289,17 @@ class _ShellState extends State<Shell> {
     );
   }
 
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('الإعدادات')),
+          body: SettingsPage(state: widget.state),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
@@ -293,16 +309,18 @@ class _ShellState extends State<Shell> {
         onTab: (i) => setState(() => _tab = i),
       ),
       LibraryPage(state: widget.state, onOpenChapter: _openChapter),
-      CalculatorsPage(state: widget.state),
+      // الحاسب قسم مستقل: صفحة المحاسبة الحالية كما هي،
+      // والتوسيع الكامل (غرف ونقاط وفاتورة وعملاء) في المرحلة 2.
+      BillingPage(state: widget.state, embedded: true),
       ToolsPage(state: widget.state, onOpenChapter: _openChapter),
-      SettingsPage(state: widget.state),
+      const ReferencesPage(embedded: true),
     ];
     const titles = <String>[
       'الرئيسية',
-      'المكتبة',
-      'الحاسبات',
-      'أدواتي',
-      'الإعدادات',
+      'الموسوعة',
+      'الحاسب',
+      'الأدوات',
+      'المراجع',
     ];
     return Scaffold(
       appBar: AppBar(
@@ -323,27 +341,32 @@ class _ShellState extends State<Shell> {
               ),
             ),
           ),
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: 'الإعدادات',
+            onPressed: _openSettings,
+          ),
         ],
       ),
       body: IndexedStack(index: _tab, children: pages),
       // SafeArea: شريط التنقل فوق شريط نظام أندرويد ولا يتغطى به.
       bottomNavigationBar: SafeArea(
         top: false,
+        // ألوان التبويبات من الثيم (فاتح/غامق) — لا لون ثابت هنا
+        // حتى لا يختفي المحدد على الخلفية الغامقة.
         child: BottomNavigationBar(
           currentIndex: _tab,
           onTap: (i) => setState(() => _tab = i),
           type: BottomNavigationBarType.fixed,
-          selectedItemColor: const Color(0xFF0D47A1),
-          unselectedItemColor: Colors.grey,
           items: const <BottomNavigationBarItem>[
             BottomNavigationBarItem(icon: Icon(Icons.home), label: 'الرئيسية'),
             BottomNavigationBarItem(
-                icon: Icon(Icons.library_books), label: 'المكتبة'),
+                icon: Icon(Icons.library_books), label: 'الموسوعة'),
             BottomNavigationBarItem(
-                icon: Icon(Icons.calculate), label: 'الحاسبات'),
-            BottomNavigationBarItem(icon: Icon(Icons.build), label: 'أدواتي'),
+                icon: Icon(Icons.calculate), label: 'الحاسب'),
+            BottomNavigationBarItem(icon: Icon(Icons.build), label: 'الأدوات'),
             BottomNavigationBarItem(
-                icon: Icon(Icons.settings), label: 'الإعدادات'),
+                icon: Icon(Icons.article), label: 'المراجع'),
           ],
         ),
       ),
