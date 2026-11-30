@@ -1,17 +1,19 @@
 // invoice_pdf.dart — توليد فواتير PDF بخط Cairo المحلي
 // (التشكيل العربي سليم — تم التحقق منه بصرياً من ملف مولَّد).
 // فاتورة حاسب الغرف، وفاتورة شغلانة، وفاتورة عميل كامل.
-// المشاركة عبر Web Share API حيث يدعمها المتصفح (Printing.sharePdf)،
-// والطباعة/الحفظ كـ PDF عبر نافذة الطباعة، وواتساب عبر wa.me.
+// المشاركة عبر Web Share API حيث يدعمها المتصفح (وإلا تنزيل)،
+// والطباعة عبر iframe مخفي + window.print، وواتساب عبر wa.me —
+// كلها APIs متصفح مباشرة (package:web)، لأن بلجني printing
+// وurl_launcher بيرموا استثناء في بناء الـ release على الموقع الحي
+// فالأزرار كانت لا تعمل أي شيء.
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/accounts.dart';
 import '../../core/billing.dart';
 import '../../core/calculator.dart';
+import '../../core/web_file.dart';
 
 pw.Font? _regularFont;
 pw.Font? _boldFont;
@@ -605,21 +607,39 @@ String invoiceFileName(String label, String date) {
 }
 
 /// مشاركة ملف PDF: Web Share API حيث يدعمها المتصفح،
-/// وإلا تنزيل الملف (سلوك Printing.sharePdf على الويب).
-Future<void> shareInvoicePdf(Uint8List bytes, String fileName) async {
-  await Printing.sharePdf(bytes: bytes, filename: fileName);
+/// وإلا تنزيل الملف. ترجع false لو تعذّر الاثنان — ولا ترمي أبداً.
+Future<bool> shareInvoicePdf(Uint8List bytes, String fileName) async {
+  try {
+    if (await shareFileBytes(
+        fileName: fileName, bytes: bytes, mimeType: 'application/pdf')) {
+      return true;
+    }
+    return downloadFileBytes(
+        fileName: fileName, bytes: bytes, mimeType: 'application/pdf');
+  } catch (_) {
+    return false;
+  }
 }
 
 /// طباعة الفاتورة أو حفظها كـ PDF من نافذة الطباعة.
-Future<void> printInvoicePdf(Uint8List bytes) async {
-  await Printing.layoutPdf(onLayout: (_) async => bytes);
+/// ترجع false لو تعذّرت — ولا ترمي أبداً.
+Future<bool> printInvoicePdf(Uint8List bytes) async {
+  try {
+    return await printPdfBytes(bytes);
+  } catch (_) {
+    return false;
+  }
 }
 
-/// فتح واتساب بنص الفاتورة جاهزاً. يرجع false لو تعذّر الفتح.
+/// فتح واتساب بنص الفاتورة جاهزاً. يرجع false لو تعذّر الفتح
+/// (مثلاً مانع النوافذ المنبثقة) — ولا يرمي أبداً.
 Future<bool> openWhatsAppInvoice(String text) async {
-  final uri = Uri.parse(
-      'https://wa.me/?text=${Uri.encodeComponent(text)}');
-  return launchUrl(uri, mode: LaunchMode.externalApplication);
+  try {
+    final url = 'https://wa.me/?text=${Uri.encodeComponent(text)}';
+    return openUrlNewTab(url);
+  } catch (_) {
+    return false;
+  }
 }
 
 /// نص فاتورة شغلانة (لواتساب والنسخ).

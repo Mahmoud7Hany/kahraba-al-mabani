@@ -100,7 +100,14 @@ class _MaterialsPageState extends State<MaterialsPage> {
         currencySymbol: state.currencySymbol,
         logoBytes: _logoBytes,
       );
-      await shareInvoicePdf(bytes, 'kashf_khamat_$_date.pdf');
+      final shared =
+          await shareInvoicePdf(bytes, 'kashf_khamat_$_date.pdf');
+      if (!shared && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('تعذّرت مشاركة الـ PDF — جرّب الطباعة')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -123,7 +130,12 @@ class _MaterialsPageState extends State<MaterialsPage> {
         currencySymbol: state.currencySymbol,
         logoBytes: _logoBytes,
       );
-      await printInvoicePdf(bytes);
+      final printed = await printInvoicePdf(bytes);
+      if (!printed && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذّرت الطباعة')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

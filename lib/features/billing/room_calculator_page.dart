@@ -201,10 +201,16 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
         logoBytes: logoBytesFromBase64(widget.state.invoiceLogoBase64,
             widget.state.showLogoOnInvoice),
       );
-      await shareInvoicePdf(
+      final shared = await shareInvoicePdf(
         bytes,
         invoiceFileName(_customerController.text, _invoiceDate),
       );
+      if (!shared && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('تعذّرت مشاركة الـ PDF — جرّب الطباعة')),
+        );
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -233,7 +239,12 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
         logoBytes: logoBytesFromBase64(widget.state.invoiceLogoBase64,
             widget.state.showLogoOnInvoice),
       );
-      await printInvoicePdf(bytes);
+      final printed = await printInvoicePdf(bytes);
+      if (!printed && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذّرت الطباعة')),
+        );
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

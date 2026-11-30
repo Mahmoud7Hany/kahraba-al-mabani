@@ -90,8 +90,14 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
         currencySymbol: state.currencySymbol,
         logoBytes: _logoBytes,
       );
-      await shareInvoicePdf(
+      final shared = await shareInvoicePdf(
           bytes, invoiceFileName(client.name, todayIso()));
+      if (!shared && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('تعذّرت مشاركة الـ PDF — جرّب الطباعة')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -513,8 +519,15 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
                       currencySymbol: state.currencySymbol,
                       logoBytes: _logoBytes,
                     );
-                    await shareInvoicePdf(bytes,
+                    final shared = await shareInvoicePdf(bytes,
                         invoiceFileName(_client.name, job.date));
+                    if (!shared && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text(
+                                'تعذّرت مشاركة الـ PDF — جرّب الطباعة')),
+                      );
+                    }
                   },
                   icon: const Icon(Icons.picture_as_pdf, size: 18),
                   label: const Text('فاتورة PDF'),

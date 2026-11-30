@@ -10,13 +10,17 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
-/// ينزّل ملفاً نصياً في المتصفح. يرجّع true لو تم إرسال التنزيل
-/// للمتصفح بلا استثناء، وfalse لو فشل (فيُعرض البديل).
-Future<bool> downloadTextFile(String fileName, Uint8List bytes) async {
+/// ينزّل ملفاً ثنائياً (PDF مثلاً) في المتصفح. يرجّع true لو تم
+/// إرسال التنزيل للمتصفح بلا استثناء، وfalse لو فشل.
+Future<bool> downloadFileBytes({
+  required String fileName,
+  required Uint8List bytes,
+  required String mimeType,
+}) async {
   try {
     final blob = web.Blob(
       <JSObject>[bytes.toJS].toJS,
-      web.BlobPropertyBag(type: 'application/json'),
+      web.BlobPropertyBag(type: mimeType),
     );
     final url = web.URL.createObjectURL(blob);
     final anchor = web.HTMLAnchorElement()
@@ -27,6 +31,119 @@ Future<bool> downloadTextFile(String fileName, Uint8List bytes) async {
       const Duration(seconds: 2),
       () => web.URL.revokeObjectURL(url),
     ));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// ينزّل ملفاً نصياً في المتصفح. يرجّع true لو تم إرسال التنزيل
+/// للمتصفح بلا استثناء، وfalse لو فشل (فيُعرض البديل).
+Future<bool> downloadTextFile(String fileName, Uint8List bytes) async =>
+    downloadFileBytes(
+        fileName: fileName, bytes: bytes, mimeType: 'application/json');
+
+/// هل يدعم المتصفح مشاركة ملف بهذا النوع عبر Web Share API؟
+bool canShareFile({required String mimeType}) {
+  try {
+    final probe = web.File(
+      <JSObject>[Uint8List(0).toJS].toJS,
+      'probe.bin',
+      web.FilePropertyBag(type: mimeType),
+    );
+    return web.window.navigator.canShare(
+      web.ShareData(files: <web.File>[probe].toJS),
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
+/// يشارك ملفاً عبر Web Share API (قائمة مشاركة النظام).
+/// يرجّع true لو تمت المشاركة، وfalse لو غير مدعومة
+/// أو ألغاها المستخدم أو فشلت.
+Future<bool> shareFileBytes({
+  required String fileName,
+  required Uint8List bytes,
+  required String mimeType,
+}) async {
+  try {
+    final file = web.File(
+      <JSObject>[bytes.toJS].toJS,
+      fileName,
+      web.FilePropertyBag(type: mimeType),
+    );
+    final data = web.ShareData(
+      files: <web.File>[file].toJS,
+      title: fileName,
+    );
+    if (!web.window.navigator.canShare(data)) return false;
+    await web.window.navigator.share(data).toDart;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// يفتح رابطاً في تبويب جديد. يرجّع false لو منعه المتصفح
+/// (مانع النوافذ المنبثقة) أو فشل الفتح.
+/// (بديل url_launcher — نسخته للويب بترمي استثناء في بناء
+/// الـ release فالرابط مبيتفتحش أصلاً.)
+bool openUrlNewTab(String url) {
+  try {
+    final opened = web.window.open(url, '_blank');
+    return opened != null;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// يطبع ملف PDF: يفتحه في iframe مخفي ويستدعي الطباعة عليه
+/// (فيفتح حوار الطباعة مباشرة)، ولو فشل يفتح الملف في تبويب
+/// جديد ليطبع منه المستخدم. يرجّع false لو تعذّر الاثنان.
+/// (بديل Printing.layoutPdf — نسخته للويب بترمي استثناء في بناء
+/// الـ release فالطباعة مبتحصلش أصلاً.)
+Future<bool> printPdfBytes(Uint8List bytes) async {
+  try {
+    final blob = web.Blob(
+      <JSObject>[bytes.toJS].toJS,
+      web.BlobPropertyBag(type: 'application/pdf'),
+    );
+    final url = web.URL.createObjectURL(blob);
+    final iframe = web.HTMLIFrameElement()
+      ..src = url
+      ..style.display = 'none';
+    web.document.body?.appendChild(iframe);
+    final loaded = Completer<bool>();
+    void onLoad(web.Event _) {
+      if (!loaded.isCompleted) loaded.complete(true);
+    }
+
+    final jsOnLoad = onLoad.toJS;
+    iframe.addEventListener('load', jsOnLoad);
+    final ok = await loaded.future
+        .timeout(const Duration(seconds: 10), onTimeout: () => false);
+    iframe.removeEventListener('load', jsOnLoad);
+    if (!ok) {
+      iframe.remove();
+      // بديل: افتح الـ PDF في تبويب جديد
+      final opened = openUrlNewTab(url);
+      if (!opened) web.URL.revokeObjectURL(url);
+      return opened;
+    }
+    try {
+      iframe.contentWindow?.print();
+    } catch (_) {
+      iframe.remove();
+      final opened = openUrlNewTab(url);
+      if (!opened) web.URL.revokeObjectURL(url);
+      return opened;
+    }
+    // أبقِ الـ iframe قليلاً حتى يفتح حوار الطباعة، ثم نظّف
+    unawaited(Future<void>.delayed(const Duration(seconds: 5), () {
+      iframe.remove();
+      web.URL.revokeObjectURL(url);
+    }));
     return true;
   } catch (_) {
     return false;
@@ -106,39 +223,11 @@ Future<String?> pickFileText({required String accept}) async {
     return null;
   }
 }
-bool get canShareTextFile {
-  try {
-    final probe = web.File(
-      <JSObject>[Uint8List(0).toJS].toJS,
-      'probe.json',
-      web.FilePropertyBag(type: 'application/json'),
-    );
-    return web.window.navigator.canShare(
-      web.ShareData(files: <web.File>[probe].toJS),
-    );
-  } catch (_) {
-    return false;
-  }
-}
+bool get canShareTextFile => canShareFile(mimeType: 'application/json');
 
 /// يشارك ملفاً نصياً عبر Web Share API (قائمة مشاركة النظام:
 /// واتساب، الملفات، درايف...). يرجّع true لو تمت المشاركة،
 /// وfalse لو غير مدعومة أو ألغاها المستخدم أو فشلت.
-Future<bool> shareTextFile(String fileName, Uint8List bytes) async {
-  try {
-    final file = web.File(
-      <JSObject>[bytes.toJS].toJS,
-      fileName,
-      web.FilePropertyBag(type: 'application/json'),
-    );
-    final data = web.ShareData(
-      files: <web.File>[file].toJS,
-      title: fileName,
-    );
-    if (!web.window.navigator.canShare(data)) return false;
-    await web.window.navigator.share(data).toDart;
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
+Future<bool> shareTextFile(String fileName, Uint8List bytes) async =>
+    shareFileBytes(
+        fileName: fileName, bytes: bytes, mimeType: 'application/json');

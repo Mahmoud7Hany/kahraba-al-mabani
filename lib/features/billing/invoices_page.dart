@@ -348,8 +348,14 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
           state.invoiceLogoBase64, state.showLogoOnInvoice),
     );
     if (!mounted) return;
-    await shareInvoicePdf(
+    final shared = await shareInvoicePdf(
         bytes, invoiceFileName(state.invoiceTitle, invoice.date));
+    if (!shared && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('تعذّرت مشاركة الـ PDF — جرّب الطباعة')),
+      );
+    }
   }
 
   Future<void> _printPdf() async {
@@ -379,7 +385,12 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
           state.invoiceLogoBase64, state.showLogoOnInvoice),
     );
     if (!mounted) return;
-    await printInvoicePdf(bytes);
+    final printed = await printInvoicePdf(bytes);
+    if (!printed && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذّرت الطباعة')),
+      );
+    }
   }
 
   Future<void> _shareWhatsApp() async {

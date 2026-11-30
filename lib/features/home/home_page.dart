@@ -91,6 +91,25 @@ class _HomePageState extends State<HomePage> {
       // padding سفلي كبير عشان آخر بطاقة ما تتقصش عند شريط التنقل.
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: <Widget>[
+        // تنبيه لو بعض البيانات المحفوظة كانت تالفة وأُصلحت تلقائياً
+        // عند التحميل (بدل شاشة بيضاء) — يختفي بزر «فهمت».
+        if (state.hadLoadIssues)
+          Card(
+            color: AppColors.warningBg(context),
+            child: ListTile(
+              leading: const Icon(Icons.warning_amber, color: Colors.orange),
+              title: const Text(
+                'بعض البيانات المحفوظة كانت تالفة وتمت استعادتها '
+                'للقيم الافتراضية.',
+              ),
+              subtitle: Text('القيم المتأثرة: ${state.loadIssues.join('، ')}'),
+              trailing: TextButton(
+                onPressed: state.dismissLoadIssues,
+                child: const Text('فهمت'),
+              ),
+            ),
+          ),
+        if (state.hadLoadIssues) const SizedBox(height: 12),
         // ترحيب + اسم التطبيق (شعار مرسوم بلا خلفية مربعة)
         Row(
           children: <Widget>[

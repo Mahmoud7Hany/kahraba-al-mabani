@@ -41,16 +41,45 @@ class _SettingsPageState extends State<SettingsPage> {
         TextEditingController(text: state.professionalPhone);
     _currencyController =
         TextEditingController(text: state.currencySymbol);
+    state.addListener(_onStateChanged);
   }
 
   @override
   void dispose() {
+    widget.state.removeListener(_onStateChanged);
     _invoiceTitleController.dispose();
     _professionalNameController.dispose();
     _professionalPhoneController.dispose();
     _currencyController.dispose();
     super.dispose();
   }
+
+  /// يعيد كتابة نص حقول الإعدادات من الحالة الحالية.
+  /// حقول النص مربوطة بـ TextEditingController أُنشئت مرة واحدة في
+  /// initState، فبعد الاستعادة (أو أي تغيير للحالة من خارج الصفحة)
+  /// تفضل شايفة القيم القديمة لحد ما تُزامَن يدوياً — ده كان عيب
+  /// «عنوان الفاتورة فضل X بعد الاستعادة رغم أن البيانات رجعت صح».
+  /// المزامنة مشروطة بالاختلاف فقط، فكتابة المستخدم لا تتأثر
+  /// (أثناء الكتابة الحالة والحقول متطابقان بعد كل حفظ onChanged).
+  void _syncControllersFromState() {
+    final state = widget.state;
+    if (_invoiceTitleController.text != state.invoiceTitle) {
+      _invoiceTitleController.text = state.invoiceTitle;
+    }
+    if (_professionalNameController.text != state.professionalName) {
+      _professionalNameController.text = state.professionalName;
+    }
+    if (_professionalPhoneController.text != state.professionalPhone) {
+      _professionalPhoneController.text = state.professionalPhone;
+    }
+    if (_currencyController.text != state.currencySymbol) {
+      _currencyController.text = state.currencySymbol;
+    }
+  }
+
+  /// أي تغيير في الحالة (استعادة، حفظ من شاشة أخرى...) يزامِن
+  /// الحقول تلقائياً — فلا تعود خانة شايفة قيمة قديمة أبداً.
+  void _onStateChanged() => _syncControllersFromState();
 
   Future<void> _pickLogo() async {
     try {
@@ -303,6 +332,8 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     if (confirmed != true || !mounted) return;
     state.restoreFullBackup(parsed);
+    // زامِن حقول النص مع القيم المستعادة (وإلا تفضل شايفة القديم).
+    _syncControllersFromState();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(

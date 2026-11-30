@@ -86,6 +86,82 @@ class AppState extends ChangeNotifier {
   // --- الصيانة الدورية: آخر مرة اتعملت (معرّف -> تاريخ) ---
   final Map<String, String> _maintenanceDone = <String, String>{};
 
+  /// كل مفاتيح SharedPreferences التي يستخدمها هذا التطبيق — ولا غيرها.
+  /// التخزين المحلي على نفس النطاق (mahmoud7hany.github.io) مشترك مع
+  /// تطبيقات أخرى (منها تطبيق الشات)، فأي مسح للبيانات لازم يمسح هذه
+  /// المفاتيح فقط — ممنوع تماماً prefs.clear() أو مسح localStorage كله.
+  static const List<String> appPrefsKeys = <String>[
+    'darkMode',
+    'fontScale',
+    'arabicDigits',
+    'onboardingDone',
+    'completed',
+    'bookmarks',
+    'lastRead',
+    'projectType',
+    'rooms',
+    'floors',
+    'jobs',
+    'lastEstimate',
+    'billingForm',
+    'calcInputs',
+    'pointCounts',
+    'pointPrices',
+    'trainingScores',
+    'maintenanceDone',
+    'calcItems',
+    'calcRooms',
+    'calcMode',
+    'calcMeta',
+    'accountClients',
+    'accountJobs',
+    'accountPayments',
+    'accountLog',
+    'accountTrash',
+    'accountsBackupAt',
+    'invoices',
+    'materialsLists',
+    'themePreference',
+    'invoiceTitle',
+    'professionalName',
+    'professionalPhone',
+    'currencySymbol',
+    'showLogoOnInvoice',
+    'invoiceLogoBase64',
+    'checklists',
+    'notes',
+    'quizScores',
+  ];
+
+  /// مفاتيح تعذّر تحميلها (قيم تالفة) فأُعيدت لقيمها الافتراضية.
+  /// الواجهة تعرضها كرسالة للمستخدم بدل شاشة بيضاء.
+  final List<String> _loadIssues = <String>[];
+
+  /// أسماء القيم التالفة التي أُصلحت تلقائياً عند التحميل.
+  List<String> get loadIssues => List<String>.unmodifiable(_loadIssues);
+
+  /// هل واجه التحميل أي قيمة تالفة؟
+  bool get hadLoadIssues => _loadIssues.isNotEmpty;
+
+  /// يخفي رسالة مشاكل التحميل بعد أن يراها المستخدم.
+  void dismissLoadIssues() {
+    if (_loadIssues.isEmpty) return;
+    _loadIssues.clear();
+    notifyListeners();
+  }
+
+  /// يمسح كل بيانات هذا التطبيق فقط — مفاتيح appPrefsKeys ولا غيرها.
+  /// (لأي زر «مسح البيانات» مستقبلاً — لا يمس مفاتيح تطبيقات أخرى
+  /// على نفس النطاق.)
+  Future<void> clearAllAppData() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in appPrefsKeys) {
+      await prefs.remove(key);
+    }
+    _resetToDefaults();
+    notifyListeners();
+  }
+
   bool get darkMode => _darkMode;
   double get fontScale => _fontScale;
   bool get arabicDigits => _arabicDigits;
@@ -143,18 +219,113 @@ class AppState extends ChangeNotifier {
   String? get invoiceLogoBase64 => _invoiceLogoBase64;
 
   /// تحميل الحالة المحفوظة (يُستدعى مرة واحدة عند التشغيل قبل أول شاشة).
+  /// لا ترمي أبداً: أي قيمة تالفة تُستبدل بقيمتها الافتراضية وتُسجَّل في
+  /// loadIssues (فتظهر رسالة للمستخدم بدل شاشة بيضاء)، وأي فشل عام
+  /// يعيد الحالة كلها للافتراضي — التطبيق يفتح دائماً.
   Future<void> load() async {
-    final prefs = await SharedPreferences.getInstance();
+    SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      // التخزين نفسه غير متاح (مثلاً localStorage محظور) — افتح
+      // بالقيم الافتراضية وبلّغ المستخدم بدل شاشة بيضاء.
+      _loadIssues.add('التخزين المحلي');
+      return;
+    }
+    try {
+      await _loadFromPrefs(prefs);
+    } catch (_) {
+      // فشل غير متوقع في منتصف التحميل — أعد كل شيء للافتراضي
+      // (أمان من الشاشة البيضاء) بدل حالة نصف محمّلة.
+      _resetToDefaults();
+      _loadIssues.add('بيانات محفوظة');
+    }
+    notifyListeners();
+  }
+
+  /// قراءة قائمة نصوص مخزنة بأمان: قيمة تالفة ترجع قائمة فارغة
+  /// وتُسجَّل كمشكلة بدل أن توقّع التحميل كله.
+  List<String> _safeStringList(SharedPreferences prefs, String key) {
+    try {
+      return prefs.getStringList(key) ?? <String>[];
+    } catch (_) {
+      _loadIssues.add(key);
+      return <String>[];
+    }
+  }
+
+  /// يعيد كل حقول الحالة لقيمها الافتراضية (للفشل العام عند التحميل
+  /// ولمسح كل بيانات التطبيق).
+  void _resetToDefaults() {
+    _darkMode = false;
+    _fontScale = 1.0;
+    _arabicDigits = false;
+    _onboardingDone = false;
+    _completedChapters.clear();
+    _bookmarks.clear();
+    _checklists.clear();
+    _notes.clear();
+    _quizScores.clear();
+    _lastReadChapter = null;
+    _projectType = '';
+    _rooms = 3;
+    _floors = 1;
+    _jobs = <JobPlan>[];
+    _lastEstimate = <String, dynamic>{};
+    _calcInputs.clear();
+    _pointCounts.clear();
+    _pointPrices.clear();
+    _billingForm = <String, dynamic>{};
+    _calcItems = List<CalcItem>.from(defaultCalcItems);
+    _calcRooms = <CalcRoom>[];
+    _calcMode = PricingMode.normal;
+    _calcMeta = <String, dynamic>{};
+    _accountClients = <AccountClient>[];
+    _accountJobs = <ClientJob>[];
+    _accountPayments = <AccountPayment>[];
+    _accountLog = <ChangeLogEntry>[];
+    _accountTrash = <TrashEntry>[];
+    _accountsBackupAt = null;
+    _invoices = <Invoice>[];
+    _materialsLists = <MaterialsList>[];
+    _themePreference = 'light';
+    _invoiceTitle = 'فاتورة أعمال كهرباء';
+    _professionalName = 'محمود';
+    _professionalPhone = '';
+    _currencySymbol = 'ج.م';
+    _showLogoOnInvoice = true;
+    _invoiceLogoBase64 = null;
+    _trainingScores.clear();
+    _maintenanceDone.clear();
+  }
+
+  /// جسم التحميل الفعلي (كل محلّل JSON فيه متسامح أصلاً ويرجع
+  /// افتراضياً عند قيمة تالفة؛ والقوائم والأرقام هنا محروسة أيضاً).
+  Future<void> _loadFromPrefs(SharedPreferences prefs) async {
     _darkMode = prefs.getBool('darkMode') ?? false;
-    _fontScale = prefs.getDouble('fontScale') ?? 1.0;
+    final rawScale = prefs.getDouble('fontScale');
+    if (rawScale == null) {
+      _fontScale = 1.0;
+    } else if (!rawScale.isFinite || rawScale < 0.85 || rawScale > 1.4) {
+      // حجم خط تالف (NaN أو خارج المدى) — أصلحه للافتراضي وبلّغ.
+      _fontScale = 1.0;
+      _loadIssues.add('fontScale');
+    } else {
+      _fontScale = rawScale;
+    }
     _arabicDigits = prefs.getBool('arabicDigits') ?? false;
     _onboardingDone = prefs.getBool('onboardingDone') ?? false;
-    _completedChapters.addAll(prefs.getStringList('completed') ?? <String>[]);
-    _bookmarks.addAll(prefs.getStringList('bookmarks') ?? <String>[]);
+    _completedChapters.addAll(_safeStringList(prefs, 'completed'));
+    _bookmarks.addAll(_safeStringList(prefs, 'bookmarks'));
     _lastReadChapter = prefs.getString('lastRead');
     _projectType = prefs.getString('projectType') ?? '';
-    _rooms = prefs.getInt('rooms') ?? 3;
-    _floors = prefs.getInt('floors') ?? 1;
+    final rawRooms = prefs.getInt('rooms');
+    _rooms = (rawRooms == null || rawRooms < 1 || rawRooms > 50) ? 3 : rawRooms;
+    if (rawRooms != null && _rooms != rawRooms) _loadIssues.add('rooms');
+    final rawFloors = prefs.getInt('floors');
+    _floors =
+        (rawFloors == null || rawFloors < 1 || rawFloors > 50) ? 1 : rawFloors;
+    if (rawFloors != null && _floors != rawFloors) _loadIssues.add('floors');
     _jobs = jobsFromJson(prefs.getString('jobs') ?? '[]');
     _lastEstimate = _decodeMap(prefs.getString('lastEstimate'));
     _billingForm = _decodeMap(prefs.getString('billingForm'));
@@ -228,7 +399,6 @@ class AppState extends ChangeNotifier {
             (key, value) => _quizScores[key] = (value as num).toDouble());
       } catch (_) {}
     }
-    notifyListeners();
   }
 
   Map<String, dynamic> _decodeMap(String? raw) {

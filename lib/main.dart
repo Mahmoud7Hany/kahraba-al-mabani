@@ -23,8 +23,36 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // ملء الشاشة: التطبيق يمتد خلف أشرطة النظام (شفافة).
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  final state = AppState();
-  await state.load();
+  // شاشة خطأ عربية ودودة بدل الشاشة البيضاء لو رمى أي widget
+  // أثناء البناء (قيمة تالفة مثلاً).
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    return const Material(
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'حدث خطأ غير متوقع في عرض هذه الشاشة.\n'
+              'أعد تحميل الصفحة، ولو تكرر أعد تشغيل التطبيق.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16),
+            ),
+          ),
+        ),
+      ),
+    );
+  };
+  AppState state;
+  try {
+    state = AppState();
+    await state.load();
+  } catch (_) {
+    // شبكة أمان أخيرة: load() نفسها لا ترمي أبداً، لكن لو حصل
+    // أي شيء غير متوقع فالتطبيق يفتح بالقيم الافتراضية
+    // بدل شاشة بيضاء فاضية.
+    state = AppState();
+  }
   runApp(KahrabaApp(state: state));
 }
 
