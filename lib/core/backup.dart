@@ -118,8 +118,33 @@ class FullBackupData {
 }
 
 /// ترميز بيانات نسخة احتياطية كاملة (v3) إلى JSON نصي.
+/// يعقّم القيم أولاً: `jsonEncode` يرمي استثناءً على الأعداد غير
+/// المنتهية (NaN وInfinity — مثلاً ناتج قسمة على صفر في حساب قديم
+/// أو سعر تالف في بيانات حقيقية) فتُستبدل بصفر قبل الترميز، وإلا
+/// كان رقم واحد تالف كافياً لإفشال التصدير كله بلا ملف.
 String encodeFullBackup(FullBackupData data) =>
-    jsonEncode(fullBackupToJson(data));
+    jsonEncode(sanitizeJsonValue(fullBackupToJson(data)));
+
+/// تعقيم قيمة JSON بشكل تكراري (عام — يُستخدم في التصدير
+/// وفي الحفظ الدوري للحالة، فأي NaN/Infinity في بيانات حقيقية
+/// كان يكسر الحفظ كله): أي double غير منتهٍ (NaN أو
+/// Infinity) يُستبدل بـ 0.0، والقوائم والخرائط تُعقَّم عنصراً
+/// عنصراً. باقي القيم تمر كما هي.
+dynamic sanitizeJsonValue(dynamic value) {
+  if (value is double) {
+    return value.isFinite ? value : 0.0;
+  }
+  if (value is Map) {
+    return <String, dynamic>{
+      for (final e in value.entries)
+        e.key.toString(): sanitizeJsonValue(e.value),
+    };
+  }
+  if (value is List) {
+    return <dynamic>[for (final v in value) sanitizeJsonValue(v)];
+  }
+  return value;
+}
 
 /// تحويل بيانات نسخة احتياطية كاملة (v3) إلى خريطة JSON.
 Map<String, dynamic> fullBackupToJson(FullBackupData data) =>

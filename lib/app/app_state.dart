@@ -293,12 +293,12 @@ class AppState extends ChangeNotifier {
     await prefs.setInt('rooms', _rooms);
     await prefs.setInt('floors', _floors);
     await prefs.setString('jobs', jobsToJson(_jobs));
-    await prefs.setString('lastEstimate', jsonEncode(_lastEstimate));
-    await prefs.setString('billingForm', jsonEncode(_billingForm));
+    await prefs.setString('lastEstimate', jsonEncode(sanitizeJsonValue(_lastEstimate)));
+    await prefs.setString('billingForm', jsonEncode(sanitizeJsonValue(_billingForm)));
     await prefs.setString('calcItems', calcItemsToJson(_calcItems));
     await prefs.setString('calcRooms', calcRoomsToJson(_calcRooms));
     await prefs.setString('calcMode', _calcMode.id);
-    await prefs.setString('calcMeta', jsonEncode(_calcMeta));
+    await prefs.setString('calcMeta', jsonEncode(sanitizeJsonValue(_calcMeta)));
     await prefs.setString(
         'accountClients', accountClientsToJson(_accountClients));
     await prefs.setString('accountJobs', clientJobsToJson(_accountJobs));
@@ -323,14 +323,14 @@ class AppState extends ChangeNotifier {
     } else {
       await prefs.remove('invoiceLogoBase64');
     }
-    await prefs.setString('calcInputs', jsonEncode(_calcInputs));
-    await prefs.setString('pointCounts', jsonEncode(_pointCounts));
-    await prefs.setString('pointPrices', jsonEncode(_pointPrices));
-    await prefs.setString('trainingScores', jsonEncode(_trainingScores));
-    await prefs.setString('maintenanceDone', jsonEncode(_maintenanceDone));
-    await prefs.setString('checklists', jsonEncode(_checklists));
-    await prefs.setString('notes', jsonEncode(_notes));
-    await prefs.setString('quizScores', jsonEncode(_quizScores));
+    await prefs.setString('calcInputs', jsonEncode(sanitizeJsonValue(_calcInputs)));
+    await prefs.setString('pointCounts', jsonEncode(sanitizeJsonValue(_pointCounts)));
+    await prefs.setString('pointPrices', jsonEncode(sanitizeJsonValue(_pointPrices)));
+    await prefs.setString('trainingScores', jsonEncode(sanitizeJsonValue(_trainingScores)));
+    await prefs.setString('maintenanceDone', jsonEncode(sanitizeJsonValue(_maintenanceDone)));
+    await prefs.setString('checklists', jsonEncode(sanitizeJsonValue(_checklists)));
+    await prefs.setString('notes', jsonEncode(sanitizeJsonValue(_notes)));
+    await prefs.setString('quizScores', jsonEncode(sanitizeJsonValue(_quizScores)));
   }
 
   void setDarkMode(bool value) {

@@ -11,6 +11,7 @@ import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/app_version.dart';
 import '../../core/backup.dart';
+import '../../core/web_file.dart';
 
 /// صفحة الإعدادات.
 class SettingsPage extends StatefulWidget {
@@ -123,36 +124,117 @@ class _SettingsPageState extends State<SettingsPage> {
 
   /// حفظ نسخة احتياطية كاملة: تنزيل ملف حقيقي واحد فيه كل شيء
   /// (العملاء والفواتير والحاسب والإعدادات والتقدم).
+  /// التنزيل عبر web_file (رابط <a download> بلا target=_blank
+  /// وإلغاء مؤجل لرابط الـ Blob) — FilePicker.saveFile كان يفتح
+  /// تبويباً جديداً ويلغي الرابط فوراً فكان التنزيل يفشل على
+  /// الموبايل. ولو فشل التنزيل يظهر حوار فيه سبب الخطأ وبديلان:
+  /// مشاركة الملف أو نسخ نصه (فلا يضيع شيء).
   Future<void> _exportFullBackup() async {
     final state = widget.state;
     final fileName = backupFileName();
+    late final String jsonText;
     try {
-      final savedPath = await FilePicker.saveFile(
-        dialogTitle: 'حفظ نسخة احتياطية كاملة',
-        fileName: fileName,
-        type: FileType.custom,
-        allowedExtensions: <String>['json'],
-        bytes: utf8.encode(state.fullBackupJsonString()),
-      );
+      jsonText = state.fullBackupJsonString();
+    } catch (e) {
       if (!mounted) return;
-      if (savedPath == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم إلغاء حفظ النسخة الاحتياطية')),
-        );
-        return;
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              'تعذّر تجهيز بيانات النسخة الاحتياطية — السبب: $e'),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+      return;
+    }
+    final bytes = utf8.encode(jsonText);
+    bool downloaded = false;
+    Object? downloadError;
+    try {
+      downloaded = await downloadTextFile(fileName, bytes);
+    } catch (e) {
+      downloadError = e;
+    }
+    if (!mounted) return;
+    if (downloaded) {
       state.setAccountsBackupAt(DateTime.now().toIso8601String());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content: Text('تم حفظ النسخة الاحتياطية الكاملة ($fileName)')),
       );
       setState(() {});
-    } catch (_) {
+      return;
+    }
+    await _showBackupFallback(fileName, jsonText, bytes, downloadError);
+  }
+
+  /// حوار بديل عند فشل التنزيل: يعرض سبب الخطأ، وزرّا مشاركة
+  /// الملف (Web Share API — موبايل) ونسخ نص النسخة (يعمل دائماً).
+  Future<void> _showBackupFallback(
+    String fileName,
+    String jsonText,
+    Uint8List bytes,
+    Object? error,
+  ) async {
+    final canShare = canShareTextFile;
+    final reason = error == null
+        ? 'المتصفح لم يبدأ التنزيل (ربما منع التنزيلات أو النوافذ المنبثقة).'
+        : 'سبب الخطأ: $error';
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('تعذّر تنزيل النسخة الاحتياطية'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(reason),
+            const SizedBox(height: 12),
+            const Text(
+                'جرّب أحد البديلين — بياناتك سليمة ولم يتغير شيء:'),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop('copy'),
+            child: const Text('نسخ نص النسخة'),
+          ),
+          if (canShare)
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop('share'),
+              child: const Text('مشاركة الملف'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('إلغاء'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'copy') {
+      await Clipboard.setData(ClipboardData(text: jsonText));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('تعذّر حفظ النسخة الاحتياطية — حاول مجدداً')),
+          content: Text(
+              'تم نسخ نص النسخة الاحتياطية — الصقه في ملف واحفظه باسم ينتهي بـ .json'),
+          duration: Duration(seconds: 6),
+        ),
       );
+    } else if (choice == 'share') {
+      final shared = await shareTextFile(fileName, bytes);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(shared
+              ? 'تمت مشاركة النسخة الاحتياطية ($fileName)'
+              : 'تعذّرت المشاركة — جرّب نسخ النص'),
+        ),
+      );
+      if (shared) {
+        widget.state.setAccountsBackupAt(DateTime.now().toIso8601String());
+        setState(() {});
+      }
     }
   }
 
@@ -319,6 +401,79 @@ class _SettingsPageState extends State<SettingsPage> {
           onChanged: state.setArabicDigits,
         ),
         const Divider(),
+        const Text('البيانات',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        ListTile(
+          leading: const Icon(Icons.backup),
+          // IgnorePointer حول النص: النقر على نص عربي داخل صف قابل
+          // للنقر قد يبتلعه عطل hit-test محرك الويب (مثل زر «التالي»)،
+          // فالنص لا يستقبل الضغطة والصف نفسه يستقبلها عبر InkWell.
+          title: const IgnorePointer(
+              child: Text('حفظ نسخة احتياطية كاملة')),
+          subtitle: IgnorePointer(
+            child: Text(
+              'ينزّل ملفاً واحداً فيه كل شيء — العملاء والفواتير '
+              'والحاسب والإعدادات والتقدم'
+              '${state.accountsBackupAt == null ? '' : ' — آخر نسخة: ${state.accountsBackupAt!.substring(0, 10)}'}',
+            ),
+          ),
+          onTap: _exportFullBackup,
+        ),
+        ListTile(
+          leading: const Icon(Icons.restore),
+          title: const IgnorePointer(child: Text('استعادة من ملف')),
+          subtitle: const IgnorePointer(
+            child: Text(
+                'يرجّع كل شيء من ملف نسخة احتياطية — يستبدل البيانات '
+                'الحالية بعد تأكيدك، والملف الغلط لا يغيّر شيئاً'),
+          ),
+          onTap: _importFullBackup,
+        ),
+        ListTile(
+          leading: const Icon(Icons.backup_outlined),
+          title: const IgnorePointer(
+              child: Text('نسخ احتياطي (تصدير التقدم)')),
+          subtitle: const IgnorePointer(
+              child: Text('ينسخ التقدم والعلامات كـ JSON')),
+          onTap: () {
+            final data = jsonEncode(<String, dynamic>{
+              'completed': state.completedChapters.toList(),
+              'bookmarks': state.bookmarks.toList(),
+            });
+            Clipboard.setData(ClipboardData(text: data));
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('تم نسخ النسخة الاحتياطية')),
+            );
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.delete_forever, color: Colors.red),
+          title: const IgnorePointer(child: Text('مسح التقدم')),
+          onTap: () async {
+            final confirmed = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('مسح التقدم؟'),
+                content: const Text(
+                    'سيتم مسح كل الفصول المكتملة والعلامات والملاحظات ودرجات الاختبارات.'),
+                actions: <Widget>[
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: const Text('إلغاء'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: const Text('مسح'),
+                  ),
+                ],
+              ),
+            );
+            if (confirmed == true) {
+              await state.clearProgress();
+            }
+          },
+        ),
+        const Divider(),
         const Text('بيانات الفاتورة',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
@@ -416,69 +571,6 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
             ),
           ),
-        ),
-        const Divider(),
-        const Text('البيانات',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        ListTile(
-          leading: const Icon(Icons.backup),
-          title: const Text('حفظ نسخة احتياطية كاملة'),
-          subtitle: Text(
-            'ينزّل ملفاً واحداً فيه كل شيء — العملاء والفواتير '
-            'والحاسب والإعدادات والتقدم'
-            '${state.accountsBackupAt == null ? '' : ' — آخر نسخة: ${state.accountsBackupAt!.substring(0, 10)}'}',
-          ),
-          onTap: _exportFullBackup,
-        ),
-        ListTile(
-          leading: const Icon(Icons.restore),
-          title: const Text('استعادة من ملف'),
-          subtitle: const Text(
-              'يرجّع كل شيء من ملف نسخة احتياطية — يستبدل البيانات '
-              'الحالية بعد تأكيدك، والملف الغلط لا يغيّر شيئاً'),
-          onTap: _importFullBackup,
-        ),
-        ListTile(
-          leading: const Icon(Icons.backup_outlined),
-          title: const Text('نسخ احتياطي (تصدير التقدم)'),
-          subtitle: const Text('ينسخ التقدم والعلامات كـ JSON'),
-          onTap: () {
-            final data = jsonEncode(<String, dynamic>{
-              'completed': state.completedChapters.toList(),
-              'bookmarks': state.bookmarks.toList(),
-            });
-            Clipboard.setData(ClipboardData(text: data));
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('تم نسخ النسخة الاحتياطية')),
-            );
-          },
-        ),
-        ListTile(
-          leading: const Icon(Icons.delete_forever, color: Colors.red),
-          title: const Text('مسح التقدم'),
-          onTap: () async {
-            final confirmed = await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('مسح التقدم؟'),
-                content: const Text(
-                    'سيتم مسح كل الفصول المكتملة والعلامات والملاحظات ودرجات الاختبارات.'),
-                actions: <Widget>[
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text('إلغاء'),
-                  ),
-                  ElevatedButton(
-                    onPressed: () => Navigator.of(context).pop(true),
-                    child: const Text('مسح'),
-                  ),
-                ],
-              ),
-            );
-            if (confirmed == true) {
-              await state.clearProgress();
-            }
-          },
         ),
         const Divider(),
         const Text('التحديثات',

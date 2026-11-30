@@ -193,6 +193,24 @@ void main() {
     expect(app['onboardingDone'], isFalse);
   });
 
+  test('التصدير: أرقام غير منتهية (NaN/Infinity) تُعقَّم ولا تفشل التصدير',
+      () async {
+    final state = await _seededState();
+    // رقم تالف في بيانات حقيقية (مثلاً قسمة على صفر في حساب قديم):
+    // jsonEncode يرمي عليه، فالتصدير كان يفشل كله بلا ملف.
+    state.setPointPrice('c1', double.nan);
+    state.saveCalcInputs('calc_x', <String, double>{'a': double.infinity});
+    state.setLastEstimate(<String, dynamic>{'total': double.nan});
+    late final String exported;
+    expect(() => exported = state.fullBackupJsonString(), returnsNormally);
+    final decoded = jsonDecode(exported) as Map<String, dynamic>;
+    final calculator = decoded['calculator'] as Map<String, dynamic>;
+    expect((calculator['pointPrices'] as Map)['c1'], 0.0);
+    expect(
+        ((calculator['calcInputs'] as Map)['calc_x'] as Map)['a'], 0.0);
+    expect((calculator['lastEstimate'] as Map)['total'], 0.0);
+  });
+
   test('الاستعادة: كل البيانات ترجع بعد المسح (استبدال)', () async {
     final source = await _seededState();
     final exported = source.fullBackupJsonString();
