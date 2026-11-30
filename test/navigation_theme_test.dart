@@ -70,11 +70,16 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final state = AppState();
       await state.load();
-      await tester.pumpWidget(MaterialApp(
-        theme: buildTheme(dark: false),
-        darkTheme: buildTheme(dark: true),
-        themeMode: state.darkMode ? ThemeMode.dark : ThemeMode.light,
-        home: Shell(state: state),
+      // مثل التطبيق الحقيقي: إعادة بناء الشجرة عند تغيّر الحالة
+      // (وإلا يظل SegmentedButton على اختياره القديم ويتجاهل الضغطة).
+      await tester.pumpWidget(ListenableBuilder(
+        listenable: state,
+        builder: (context, _) => MaterialApp(
+          theme: buildTheme(dark: false),
+          darkTheme: buildTheme(dark: true),
+          themeMode: state.darkMode ? ThemeMode.dark : ThemeMode.light,
+          home: Shell(state: state),
+        ),
       ));
       await tester.pumpAndSettle();
 
@@ -93,11 +98,18 @@ void main() {
       );
       expect(find.byIcon(Icons.settings), findsOneWidget);
 
-      // تبويب الحاسب يفتح حاسبة النقط.
+      // تبويب الحاسب يفتح رئيسية الحسابات، وكارت «ابدأ بسرعة»
+      // يفتح حاسبة النقط.
       await tester.tap(find.text('الحاسب'));
+      await tester.pumpAndSettle();
+      expect(find.text('المتبقي عند العملاء'), findsOneWidget);
+      expect(find.text('ابدأ بسرعة'), findsOneWidget);
+      await tester.tap(find.text('حاسبة النقط والتكلفة'));
       await tester.pumpAndSettle();
       expect(find.text('حاسبة النقط (المصنعية)'), findsOneWidget);
       expect(find.text('تكلفة الشغل الكاملة'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
       // تبويب المراجع يفتح أرقام الطوارئ.
       await tester.tap(find.text('المراجع'));
@@ -105,15 +117,20 @@ void main() {
       expect(find.text('أرقام الطوارئ'), findsOneWidget);
       expect(find.text('ألوان الأسلاك'), findsOneWidget);
 
-      // زر الترس يفتح الإعدادات، ومفتاح الغامق يبدّل الثيم.
+      // زر الترس يفتح الإعدادات، واختيار المظهر يبدّل الثيم.
       await tester.tap(find.byIcon(Icons.settings));
       await tester.pumpAndSettle();
       expect(find.text('المظهر'), findsOneWidget);
-      expect(find.text('الوضع الغامق'), findsOneWidget);
+      expect(find.text('تلقائي'), findsOneWidget);
+      expect(find.text('فاتح'), findsOneWidget);
+      expect(find.text('ليلي'), findsOneWidget);
       expect(state.darkMode, isFalse);
-      await tester.tap(find.text('الوضع الغامق'));
+      await tester.tap(find.text('ليلي'));
       await tester.pumpAndSettle();
       expect(state.darkMode, isTrue);
+      await tester.tap(find.text('فاتح'));
+      await tester.pumpAndSettle();
+      expect(state.darkMode, isFalse);
     });
   });
 }

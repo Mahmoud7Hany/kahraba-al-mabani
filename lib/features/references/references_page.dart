@@ -87,10 +87,27 @@ class _ReferencesPageState extends State<ReferencesPage> {
                         ),
                       ),
                       title: Text(item['service'] as String),
-                      subtitle: Text(item['when'] as String? ?? ''),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(item['when'] as String? ?? ''),
+                          if (item['source'] != null)
+                            Text('المصدر: ${item['source']}',
+                                style: const TextStyle(fontSize: 12)),
+                        ],
+                      ),
                     ),
                   );
                 }),
+                if (refs['verification'] != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      (refs['verification'] as Map)['note'] as String? ?? '',
+                      style: const TextStyle(fontSize: 12, height: 1.6),
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 const Text('ألوان الأسلاك',
                     style:

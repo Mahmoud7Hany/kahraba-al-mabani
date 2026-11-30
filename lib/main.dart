@@ -10,7 +10,7 @@ import 'app/app_state.dart';
 import 'app/theme.dart';
 import 'core/brand.dart';
 import 'data/content.dart';
-import 'features/billing/billing_page.dart';
+import 'features/billing/accounts_home_page.dart';
 import 'features/home/home_page.dart';
 import 'features/library/library_page.dart';
 import 'features/reader/reader_page.dart';
@@ -39,14 +39,19 @@ class KahrabaApp extends StatelessWidget {
       listenable: state,
       builder: (context, _) {
         // أشرطة نظام شفافة مع أيقونات مناسبة للفاتح/الغامق.
+        // الوضع التلقائي يتبع سطوع النظام من المنصة مباشرة.
+        final effectiveDark = state.themePreference == 'auto'
+            ? WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+                Brightness.dark
+            : state.darkMode;
         SystemChrome.setSystemUIOverlayStyle(
           SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
             systemNavigationBarColor: Colors.transparent,
             statusBarIconBrightness:
-                state.darkMode ? Brightness.light : Brightness.dark,
+                effectiveDark ? Brightness.light : Brightness.dark,
             systemNavigationBarIconBrightness:
-                state.darkMode ? Brightness.light : Brightness.dark,
+                effectiveDark ? Brightness.light : Brightness.dark,
           ),
         );
         return MaterialApp(
@@ -61,7 +66,11 @@ class KahrabaApp extends StatelessWidget {
           ],
           theme: buildTheme(dark: false),
           darkTheme: buildTheme(dark: true),
-          themeMode: state.darkMode ? ThemeMode.dark : ThemeMode.light,
+          themeMode: switch (state.themePreference) {
+            'dark' => ThemeMode.dark,
+            'auto' => ThemeMode.system,
+            _ => ThemeMode.light,
+          },
           // الويب: يعرض التطبيق بعرض الشاشة الكامل كما على الهاتف —
           // (أُزيل قيد العرض 720px في v1.1.3 لأنه كان يمنع رسم الواجهة
           // على شاشات الديسكتوب العريضة فيعارض HTML renderer).
@@ -264,7 +273,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
 /// الـ Shell: التبويبات الخمسة (الرئيسية، الموسوعة، الحاسب، الأدوات،
 /// المراجع). الإعدادات ليست تبويباً — تُفتح بزر الترس في الشريط العلوي.
-/// أي شاشة على بُعد خطوتين كحد أقصى من الرئيسية (v1.2.0).
+/// تبويب الحاسب رئيسيته قسم الحسابات (المرحلة 2): ملخصات وبدء
+/// سريع وفواتير ونوتة عملاء؛ وحاسب الغرف وحاسبة النقط يُفتحان
+/// من كروت البدء. أي شاشة على بُعد خطوتين كحد أقصى من الرئيسية.
 class Shell extends StatefulWidget {
   const Shell({super.key, required this.state});
   final AppState state;
@@ -300,6 +311,15 @@ class _ShellState extends State<Shell> {
     );
   }
 
+  /// هل الوضع الغامق فعّال الآن؟ (التلقائي يتبع سطوع النظام).
+  bool _isEffectivelyDark(BuildContext context) {
+    if (widget.state.themePreference == 'auto') {
+      return WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+          Brightness.dark;
+    }
+    return widget.state.darkMode;
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
@@ -309,9 +329,10 @@ class _ShellState extends State<Shell> {
         onTab: (i) => setState(() => _tab = i),
       ),
       LibraryPage(state: widget.state, onOpenChapter: _openChapter),
-      // الحاسب قسم مستقل: صفحة المحاسبة الحالية كما هي،
-      // والتوسيع الكامل (غرف ونقاط وفاتورة وعملاء) في المرحلة 2.
-      BillingPage(state: widget.state, embedded: true),
+      // الحاسب: رئيسيته قسم الحسابات (ملخصات وفواتير وعملاء)،
+      // وحاسب الغرف وحاسبة النقط صفحتان مستقلتان تُفتحان من كروت
+      // «ابدأ بسرعة» — لا يُحذف أي منهما.
+      AccountsHomePage(state: widget.state),
       ToolsPage(state: widget.state, onOpenChapter: _openChapter),
       const ReferencesPage(embedded: true),
     ];
@@ -326,6 +347,22 @@ class _ShellState extends State<Shell> {
       appBar: AppBar(
         title: Text(titles[_tab]),
         actions: <Widget>[
+          IconButton(
+            icon: Icon(
+              _isEffectivelyDark(context)
+                  ? Icons.light_mode
+                  : Icons.dark_mode,
+            ),
+            tooltip: _isEffectivelyDark(context)
+                ? 'الوضع الفاتح'
+                : 'الوضع الليلي',
+            onPressed: () {
+              widget.state.setThemePreference(
+                _isEffectivelyDark(context) ? 'light' : 'dark',
+              );
+              setState(() {});
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.search),
             tooltip: 'بحث',

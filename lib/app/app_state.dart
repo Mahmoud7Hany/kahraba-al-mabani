@@ -8,6 +8,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/accounts.dart';
+import '../core/calculator.dart';
 import '../core/jobs.dart';
 
 /// حالة التطبيق: الثيم، والمشروع المختار، والشغلانات، وكل المدخلات.
@@ -48,6 +50,35 @@ class AppState extends ChangeNotifier {
   // --- نموذج محاسبة الزبون (خامات/إضافات/دفعة/اسم الزبون...) ---
   Map<String, dynamic> _billingForm = <String, dynamic>{};
 
+  // --- حاسب الغرف (المرحلة 2): البنود والغرف ونظام التسعير وبيانات الفاتورة ---
+  List<CalcItem> _calcItems = List<CalcItem>.from(defaultCalcItems);
+  List<CalcRoom> _calcRooms = <CalcRoom>[];
+  PricingMode _calcMode = PricingMode.normal;
+  Map<String, dynamic> _calcMeta = <String, dynamic>{};
+
+  // --- قسم الحسابات (المرحلة 2): عملاء وشغلانات ودفعات وسجل وأرشيف ---
+  List<AccountClient> _accountClients = <AccountClient>[];
+  List<ClientJob> _accountJobs = <ClientJob>[];
+  List<AccountPayment> _accountPayments = <AccountPayment>[];
+  List<ChangeLogEntry> _accountLog = <ChangeLogEntry>[];
+  List<TrashEntry> _accountTrash = <TrashEntry>[];
+  String? _accountsBackupAt;
+
+  // --- الفواتير وكشوف الخامات (المرحلة 2) ---
+  List<Invoice> _invoices = <Invoice>[];
+  List<MaterialsList> _materialsLists = <MaterialsList>[];
+
+  // --- المظهر: 'light' أو 'dark' أو 'auto' (يتبع النظام) ---
+  String _themePreference = 'light';
+
+  // --- بيانات الفاتورة (من الإعدادات — قيم عامة قابلة للتعديل) ---
+  String _invoiceTitle = 'فاتورة أعمال كهرباء';
+  String _professionalName = 'محمود';
+  String _professionalPhone = '';
+  String _currencySymbol = 'ج.م';
+  bool _showLogoOnInvoice = true;
+  String? _invoiceLogoBase64;
+
   // --- نتائج التدريب (أفضل نتيجة لكل تمرين) ---
   final Map<String, double> _trainingScores = <String, double>{};
 
@@ -72,6 +103,32 @@ class AppState extends ChangeNotifier {
       Map<String, double>.unmodifiable(_pointPrices);
   Map<String, dynamic> get billingForm =>
       Map<String, dynamic>.unmodifiable(_billingForm);
+  List<CalcItem> get calcItems => List<CalcItem>.unmodifiable(_calcItems);
+  List<CalcRoom> get calcRooms => List<CalcRoom>.unmodifiable(_calcRooms);
+  PricingMode get calcMode => _calcMode;
+  Map<String, dynamic> get calcMeta =>
+      Map<String, dynamic>.unmodifiable(_calcMeta);
+  List<AccountClient> get accountClients =>
+      List<AccountClient>.unmodifiable(_accountClients);
+  List<ClientJob> get accountJobs =>
+      List<ClientJob>.unmodifiable(_accountJobs);
+  List<AccountPayment> get accountPayments =>
+      List<AccountPayment>.unmodifiable(_accountPayments);
+  List<ChangeLogEntry> get accountLog =>
+      List<ChangeLogEntry>.unmodifiable(_accountLog);
+  List<TrashEntry> get accountTrash =>
+      List<TrashEntry>.unmodifiable(_accountTrash);
+  String? get accountsBackupAt => _accountsBackupAt;
+  List<Invoice> get invoices => List<Invoice>.unmodifiable(_invoices);
+  List<MaterialsList> get materialsLists =>
+      List<MaterialsList>.unmodifiable(_materialsLists);
+  String get themePreference => _themePreference;
+  String get invoiceTitle => _invoiceTitle;
+  String get professionalName => _professionalName;
+  String get professionalPhone => _professionalPhone;
+  String get currencySymbol => _currencySymbol;
+  bool get showLogoOnInvoice => _showLogoOnInvoice;
+  String? get invoiceLogoBase64 => _invoiceLogoBase64;
 
   /// تحميل الحالة المحفوظة (يُستدعى مرة واحدة عند التشغيل قبل أول شاشة).
   Future<void> load() async {
@@ -96,6 +153,44 @@ class AppState extends ChangeNotifier {
     _decodeDoubleMapFlat(prefs.getString('pointPrices'), _pointPrices);
     _decodeDoubleMapFlat(prefs.getString('trainingScores'), _trainingScores);
     _decodeStringMap(prefs.getString('maintenanceDone'), _maintenanceDone);
+    _calcItems = calcItemsFromJson(prefs.getString('calcItems'));
+    _calcRooms = calcRoomsFromJson(prefs.getString('calcRooms'));
+    _calcMode = pricingModeFromId(prefs.getString('calcMode'));
+    _calcMeta = _decodeMap(prefs.getString('calcMeta'));
+    _accountClients =
+        accountClientsFromJson(prefs.getString('accountClients'));
+    _accountJobs = clientJobsFromJson(prefs.getString('accountJobs'));
+    _accountPayments =
+        accountPaymentsFromJson(prefs.getString('accountPayments'));
+    _accountLog = changeLogFromJson(prefs.getString('accountLog'));
+    _accountTrash = trashFromJson(prefs.getString('accountTrash'));
+    _accountsBackupAt = prefs.getString('accountsBackupAt');
+    _invoices = invoicesFromJson(prefs.getString('invoices'));
+    _materialsLists =
+        materialsListsFromJson(prefs.getString('materialsLists'));
+    // المظهر: تفضيل جديد، مع ترحيل من مفتاح darkMode القديم.
+    final savedTheme = prefs.getString('themePreference');
+    if (savedTheme == 'dark' ||
+        savedTheme == 'light' ||
+        savedTheme == 'auto') {
+      _themePreference = savedTheme!;
+    } else {
+      _themePreference = _darkMode ? 'dark' : 'light';
+    }
+    _invoiceTitle =
+        prefs.getString('invoiceTitle') ?? 'فاتورة أعمال كهرباء';
+    _professionalName = prefs.getString('professionalName') ?? 'محمود';
+    _professionalPhone = prefs.getString('professionalPhone') ?? '';
+    _currencySymbol = prefs.getString('currencySymbol') ?? 'ج.م';
+    _showLogoOnInvoice = prefs.getBool('showLogoOnInvoice') ?? true;
+    _invoiceLogoBase64 = prefs.getString('invoiceLogoBase64');
+    // مسح نهائي للمحذوفات التي تجاوزت 30 يوماً في الأرشيف.
+    final beforePurge = _accountTrash.length;
+    _accountTrash.removeWhere(
+        (e) => trashExpired(e.deletedAt));
+    if (_accountTrash.length != beforePurge) {
+      await _save();
+    }
     final checks = prefs.getString('checklists');
     if (checks != null) {
       try {
@@ -188,6 +283,34 @@ class AppState extends ChangeNotifier {
     await prefs.setString('jobs', jobsToJson(_jobs));
     await prefs.setString('lastEstimate', jsonEncode(_lastEstimate));
     await prefs.setString('billingForm', jsonEncode(_billingForm));
+    await prefs.setString('calcItems', calcItemsToJson(_calcItems));
+    await prefs.setString('calcRooms', calcRoomsToJson(_calcRooms));
+    await prefs.setString('calcMode', _calcMode.id);
+    await prefs.setString('calcMeta', jsonEncode(_calcMeta));
+    await prefs.setString(
+        'accountClients', accountClientsToJson(_accountClients));
+    await prefs.setString('accountJobs', clientJobsToJson(_accountJobs));
+    await prefs.setString(
+        'accountPayments', accountPaymentsToJson(_accountPayments));
+    await prefs.setString('accountLog', changeLogToJson(_accountLog));
+    await prefs.setString('accountTrash', trashToJson(_accountTrash));
+    if (_accountsBackupAt != null) {
+      await prefs.setString('accountsBackupAt', _accountsBackupAt!);
+    }
+    await prefs.setString('invoices', invoicesToJson(_invoices));
+    await prefs.setString(
+        'materialsLists', materialsListsToJson(_materialsLists));
+    await prefs.setString('themePreference', _themePreference);
+    await prefs.setString('invoiceTitle', _invoiceTitle);
+    await prefs.setString('professionalName', _professionalName);
+    await prefs.setString('professionalPhone', _professionalPhone);
+    await prefs.setString('currencySymbol', _currencySymbol);
+    await prefs.setBool('showLogoOnInvoice', _showLogoOnInvoice);
+    if (_invoiceLogoBase64 != null) {
+      await prefs.setString('invoiceLogoBase64', _invoiceLogoBase64!);
+    } else {
+      await prefs.remove('invoiceLogoBase64');
+    }
     await prefs.setString('calcInputs', jsonEncode(_calcInputs));
     await prefs.setString('pointCounts', jsonEncode(_pointCounts));
     await prefs.setString('pointPrices', jsonEncode(_pointPrices));
@@ -200,6 +323,44 @@ class AppState extends ChangeNotifier {
 
   void setDarkMode(bool value) {
     _darkMode = value;
+    _themePreference = value ? 'dark' : 'light';
+    _save();
+    notifyListeners();
+  }
+
+  /// تفضيل المظهر: 'light' أو 'dark' أو 'auto' (يتبع النظام).
+  void setThemePreference(String value) {
+    if (value != 'light' && value != 'dark' && value != 'auto') return;
+    _themePreference = value;
+    _darkMode = value == 'dark';
+    _save();
+    notifyListeners();
+  }
+
+  /// بيانات الفاتورة من الإعدادات (عنوان/اسم مهني/تليفون/عملة).
+  void saveInvoiceSettings({
+    String? title,
+    String? professionalName,
+    String? professionalPhone,
+    String? currencySymbol,
+    bool? showLogoOnInvoice,
+    String? invoiceLogoBase64,
+    bool clearLogo = false,
+  }) {
+    if (title != null) _invoiceTitle = title;
+    if (professionalName != null) _professionalName = professionalName;
+    if (professionalPhone != null) _professionalPhone = professionalPhone;
+    if (currencySymbol != null && currencySymbol.isNotEmpty) {
+      _currencySymbol = currencySymbol;
+    }
+    if (showLogoOnInvoice != null) {
+      _showLogoOnInvoice = showLogoOnInvoice;
+    }
+    if (clearLogo) {
+      _invoiceLogoBase64 = null;
+    } else if (invoiceLogoBase64 != null) {
+      _invoiceLogoBase64 = invoiceLogoBase64;
+    }
     _save();
     notifyListeners();
   }
@@ -357,6 +518,492 @@ class AppState extends ChangeNotifier {
   /// نموذج محاسبة الزبون (خامات/إضافات/دفعة/بيانات الزبون).
   void saveBillingForm(Map<String, dynamic> form) {
     _billingForm = Map<String, dynamic>.from(form);
+    _save();
+    notifyListeners();
+  }
+
+  // --- حاسب الغرف (المرحلة 2): حفظ فوري عند كل تغيير ---
+
+  void setCalcMode(PricingMode mode) {
+    _calcMode = mode;
+    _save();
+    notifyListeners();
+  }
+
+  CalcRoom addCalcRoom(String name) {
+    final room = CalcRoom(id: newCalcId('room'), name: name);
+    _calcRooms.add(room);
+    _save();
+    notifyListeners();
+    return room;
+  }
+
+  void updateCalcRoom(CalcRoom room) {
+    final index = _calcRooms.indexWhere((r) => r.id == room.id);
+    if (index >= 0) {
+      _calcRooms[index] = room;
+      _save();
+      notifyListeners();
+    }
+  }
+
+  void deleteCalcRoom(String id) {
+    _calcRooms.removeWhere((r) => r.id == id);
+    _save();
+    notifyListeners();
+  }
+
+  CalcItem addCalcItem(String name) {
+    final item = CalcItem(
+      id: newCalcId('item'),
+      name: name,
+      currentPrice: 0,
+      isNew: true,
+    );
+    _calcItems.add(item);
+    _save();
+    notifyListeners();
+    return item;
+  }
+
+  void updateCalcItem(CalcItem item) {
+    final index = _calcItems.indexWhere((i) => i.id == item.id);
+    if (index >= 0) {
+      _calcItems[index] = item;
+      _save();
+      notifyListeners();
+    }
+  }
+
+  void deleteCalcItem(String id) {
+    _calcItems.removeWhere((i) => i.id == id);
+    for (final room in _calcRooms) {
+      room.counts.remove(id);
+    }
+    _save();
+    notifyListeners();
+  }
+
+  void saveCalcMeta(Map<String, dynamic> meta) {
+    _calcMeta = Map<String, dynamic>.from(meta);
+    _save();
+    notifyListeners();
+  }
+
+  // --- قسم الحسابات (المرحلة 2) ---
+
+  /// قيد في سجل التغييرات (يُحتفظ بآخر 200 قيد).
+  void _logChange(String clientId, String summary) {
+    _accountLog.insert(
+      0,
+      ChangeLogEntry(
+        id: newCalcId('log'),
+        clientId: clientId,
+        dateTime:
+            DateTime.now().toIso8601String().substring(0, 16),
+        summary: summary,
+      ),
+    );
+    if (_accountLog.length > 200) {
+      _accountLog = _accountLog.sublist(0, 200);
+    }
+  }
+
+  List<ClientJob> jobsForClient(String clientId) =>
+      _accountJobs.where((j) => j.clientId == clientId).toList();
+
+  List<AccountPayment> paymentsForClient(String clientId) =>
+      _accountPayments.where((p) => p.clientId == clientId).toList();
+
+  List<ChangeLogEntry> logForClient(String clientId) =>
+      _accountLog.where((e) => e.clientId == clientId).toList();
+
+  void addAccountClient(AccountClient client) {
+    _accountClients.insert(0, client);
+    _save();
+    notifyListeners();
+  }
+
+  void updateAccountClient(AccountClient client,
+      {String? changeSummary}) {
+    final index = _accountClients.indexWhere((c) => c.id == client.id);
+    if (index >= 0) {
+      _accountClients[index] = client;
+      if (changeSummary != null) {
+        _logChange(client.id, changeSummary);
+      }
+      _save();
+      notifyListeners();
+    }
+  }
+
+  /// حذف عميل: ينقله مع شغلاناته ودفعاته إلى أرشيف المحذوفات
+  /// (قابل للاستعادة 30 يوماً) — لا يمسح نهائياً من هنا أبداً.
+  void deleteAccountClient(String id) {
+    final index = _accountClients.indexWhere((c) => c.id == id);
+    if (index < 0) return;
+    final client = _accountClients[index];
+    final jobs = jobsForClient(id);
+    final payments = paymentsForClient(id);
+    _accountTrash.insert(
+      0,
+      TrashEntry(
+        id: newCalcId('trash'),
+        kind: 'client',
+        data: <String, dynamic>{
+          'client': client.toJson(),
+          'jobs': jobs.map((j) => j.toJson()).toList(),
+          'payments': payments.map((p) => p.toJson()).toList(),
+        },
+        deletedAt: DateTime.now().toIso8601String(),
+      ),
+    );
+    _accountClients.removeAt(index);
+    _accountJobs.removeWhere((j) => j.clientId == id);
+    _accountPayments.removeWhere((p) => p.clientId == id);
+    _logChange(id, 'تم حذف العميل «${client.name}» (نُقل للأرشيف)');
+    _save();
+    notifyListeners();
+  }
+
+  void addClientJob(ClientJob job) {
+    _accountJobs.insert(0, job);
+    _logChange(
+        job.clientId, 'شغلانة جديدة: ${job.description} — متفق ${formatMoney(job.agreedPrice)}');
+    _save();
+    notifyListeners();
+  }
+
+  void updateClientJob(ClientJob job, {String? changeSummary}) {
+    final index = _accountJobs.indexWhere((j) => j.id == job.id);
+    if (index >= 0) {
+      _accountJobs[index] = job;
+      if (changeSummary != null) {
+        _logChange(job.clientId, changeSummary);
+      }
+      _save();
+      notifyListeners();
+    }
+  }
+
+  /// حذف شغلانة: تنتقل للأرشيف؛ ودفعاتها المخصَّصة تصبح دفعات
+  /// عامة على حساب العميل (لا تضيع).
+  void deleteClientJob(String id) {
+    final index = _accountJobs.indexWhere((j) => j.id == id);
+    if (index < 0) return;
+    final job = _accountJobs[index];
+    _accountTrash.insert(
+      0,
+      TrashEntry(
+        id: newCalcId('trash'),
+        kind: 'job',
+        data: <String, dynamic>{'job': job.toJson()},
+        deletedAt: DateTime.now().toIso8601String(),
+      ),
+    );
+    _accountJobs.removeAt(index);
+    _accountPayments = _accountPayments
+        .map((p) => p.jobId == id
+            ? AccountPayment(
+                id: p.id,
+                clientId: p.clientId,
+                date: p.date,
+                amount: p.amount,
+                method: p.method,
+                note: p.note,
+              )
+            : p)
+        .toList();
+    _logChange(job.clientId,
+        'تم حذف شغلانة «${job.description}» (نُقلت للأرشيف)');
+    _save();
+    notifyListeners();
+  }
+
+  /// ربط شغلانة بتقدير حاسب الغرف الحالي (عدد نقاط وسعر وسطور).
+  void linkJobToCalculator(
+    String jobId,
+    int points,
+    double total,
+    List<InvoiceLine> lines,
+  ) {
+    final index = _accountJobs.indexWhere((j) => j.id == jobId);
+    if (index < 0) return;
+    final job = _accountJobs[index];
+    job.linkedPoints = points;
+    job.linkedTotal = total;
+    job.linkedLines
+      ..clear()
+      ..addAll(lines);
+    job.linkedAt = todayIso();
+    _logChange(job.clientId,
+        'رُبطت شغلانة «${job.description}» بتقدير الحاسب: $points نقطة — ${formatMoney(total)}');
+    _save();
+    notifyListeners();
+  }
+
+  void addAccountPayment(AccountPayment payment) {
+    _accountPayments.insert(0, payment);
+    _logChange(payment.clientId,
+        'دفعة مستلمة: ${formatMoney(payment.amount)} (${payment.method.title}) — ${formatDateIso(payment.date)}');
+    _save();
+    notifyListeners();
+  }
+
+  /// حذف دفعة (بتأكيد من الواجهة): يُسجَّل في سجل التغييرات.
+  void deleteAccountPayment(String id) {
+    final index = _accountPayments.indexWhere((p) => p.id == id);
+    if (index < 0) return;
+    final payment = _accountPayments[index];
+    _accountPayments.removeAt(index);
+    _logChange(payment.clientId,
+        'تم حذف دفعة ${formatMoney(payment.amount)} بتاريخ ${formatDateIso(payment.date)}');
+    _save();
+    notifyListeners();
+  }
+
+  void addClientAgreement(String clientId, Agreement agreement) {
+    final index = _accountClients.indexWhere((c) => c.id == clientId);
+    if (index < 0) return;
+    _accountClients[index].agreements.insert(0, agreement);
+    _accountClients[index].updatedAt = todayIso();
+    _logChange(clientId, 'اتفاق جديد (${formatDateIso(agreement.date)}): ${agreement.text}');
+    _save();
+    notifyListeners();
+  }
+
+  /// استعادة عنصر من الأرشيف. ترجع false لو تعذّرت الاستعادة
+  /// (مثلاً شغلانة عميلها محذوف أيضاً).
+  bool restoreTrashEntry(String trashId) {
+    final index = _accountTrash.indexWhere((e) => e.id == trashId);
+    if (index < 0) return false;
+    final entry = _accountTrash[index];
+    if (entry.kind == 'client') {
+      final clientJson = entry.data['client'];
+      if (clientJson is! Map<String, dynamic>) return false;
+      final client = AccountClient.fromJson(clientJson);
+      if (_accountClients.any((c) => c.id == client.id)) return false;
+      final jobs = (entry.data['jobs'] as List? ?? <dynamic>[])
+          .whereType<Map<String, dynamic>>()
+          .map(ClientJob.fromJson)
+          .toList();
+      final payments = (entry.data['payments'] as List? ?? <dynamic>[])
+          .whereType<Map<String, dynamic>>()
+          .map(AccountPayment.fromJson)
+          .toList();
+      _accountClients.insert(0, client);
+      _accountJobs.insertAll(0, jobs);
+      _accountPayments.insertAll(0, payments);
+      _logChange(client.id, 'تمت استعادة العميل «${client.name}» من الأرشيف');
+    } else if (entry.kind == 'job') {
+      final jobJson = entry.data['job'];
+      if (jobJson is! Map<String, dynamic>) return false;
+      final job = ClientJob.fromJson(jobJson);
+      if (!_accountClients.any((c) => c.id == job.clientId)) return false;
+      if (_accountJobs.any((j) => j.id == job.id)) return false;
+      _accountJobs.insert(0, job);
+      _logChange(job.clientId,
+          'تمت استعادة شغلانة «${job.description}» من الأرشيف');
+    } else {
+      return false;
+    }
+    _accountTrash.removeAt(index);
+    _save();
+    notifyListeners();
+    return true;
+  }
+
+  /// مسح نهائي لعنصر من الأرشيف (بعد تأكيدين وكتابة «حذف» في الواجهة).
+  void deleteTrashPermanently(String trashId) {
+    _accountTrash.removeWhere((e) => e.id == trashId);
+    _save();
+    notifyListeners();
+  }
+
+  /// تاريخ آخر نسخة احتياطية للحسابات (يُحدَّث عند التصدير).
+  void setAccountsBackupAt(String isoDateTime) {
+    _accountsBackupAt = isoDateTime;
+    _save();
+    notifyListeners();
+  }
+
+  /// استيراد نسخة احتياطية: دمج آمن — تُضاف العناصر غير الموجودة
+  /// فقط حسب المعرّف، ولا يُمسح أي عنصر حالي أبداً.
+  void importAccountsBackup({
+    required List<AccountClient> clients,
+    required List<ClientJob> jobs,
+    required List<AccountPayment> payments,
+    required List<ChangeLogEntry> log,
+    List<Invoice> invoices = const <Invoice>[],
+    List<MaterialsList> materials = const <MaterialsList>[],
+    List<CalcItem> calcItems = const <CalcItem>[],
+    List<CalcRoom> calcRooms = const <CalcRoom>[],
+    String? calcMode,
+    Map<String, dynamic> calcMeta = const <String, dynamic>{},
+    Map<String, dynamic> settings = const <String, dynamic>{},
+  }) {
+    final existingClientIds = _accountClients.map((c) => c.id).toSet();
+    final existingJobIds = _accountJobs.map((j) => j.id).toSet();
+    final existingPaymentIds = _accountPayments.map((p) => p.id).toSet();
+    final existingLogIds = _accountLog.map((e) => e.id).toSet();
+    final existingInvoiceIds = _invoices.map((i) => i.id).toSet();
+    final existingMaterialsIds = _materialsLists.map((m) => m.id).toSet();
+    var added = 0;
+    for (final c in clients) {
+      if (!existingClientIds.contains(c.id)) {
+        _accountClients.add(c);
+        added++;
+      }
+    }
+    for (final j in jobs) {
+      if (!existingJobIds.contains(j.id)) {
+        _accountJobs.add(j);
+        added++;
+      }
+    }
+    for (final p in payments) {
+      if (!existingPaymentIds.contains(p.id)) {
+        _accountPayments.add(p);
+        added++;
+      }
+    }
+    for (final e in log) {
+      if (!existingLogIds.contains(e.id)) _accountLog.add(e);
+    }
+    for (final i in invoices) {
+      if (!existingInvoiceIds.contains(i.id)) {
+        _invoices.add(i);
+        added++;
+      }
+    }
+    for (final m in materials) {
+      if (!existingMaterialsIds.contains(m.id)) {
+        _materialsLists.add(m);
+        added++;
+      }
+    }
+    if (calcItems.isNotEmpty) {
+      final existingItemIds = _calcItems.map((i) => i.id).toSet();
+      for (final i in calcItems) {
+        if (!existingItemIds.contains(i.id)) {
+          _calcItems.add(i);
+          added++;
+        }
+      }
+    }
+    if (calcRooms.isNotEmpty) {
+      final existingRoomIds = _calcRooms.map((r) => r.id).toSet();
+      for (final r in calcRooms) {
+        if (!existingRoomIds.contains(r.id)) {
+          _calcRooms.add(r);
+          added++;
+        }
+      }
+    }
+    if (calcMode != null) _calcMode = pricingModeFromId(calcMode);
+    if (calcMeta.isNotEmpty) _calcMeta = Map<String, dynamic>.from(calcMeta);
+    if (settings.isNotEmpty) {
+      if (settings['invoiceTitle'] is String) {
+        _invoiceTitle = settings['invoiceTitle'] as String;
+      }
+      if (settings['professionalName'] is String) {
+        _professionalName = settings['professionalName'] as String;
+      }
+      if (settings['professionalPhone'] is String) {
+        _professionalPhone = settings['professionalPhone'] as String;
+      }
+      if (settings['currencySymbol'] is String &&
+          (settings['currencySymbol'] as String).isNotEmpty) {
+        _currencySymbol = settings['currencySymbol'] as String;
+      }
+      if (settings['showLogoOnInvoice'] is bool) {
+        _showLogoOnInvoice = settings['showLogoOnInvoice'] as bool;
+      }
+      if (settings['invoiceLogoBase64'] is String) {
+        _invoiceLogoBase64 = settings['invoiceLogoBase64'] as String;
+      }
+      if (settings['themePreference'] is String) {
+        final theme = settings['themePreference'] as String;
+        if (theme == 'light' || theme == 'dark' || theme == 'auto') {
+          _themePreference = theme;
+          _darkMode = theme == 'dark';
+        }
+      }
+    }
+    _logChange('', 'تم استيراد نسخة احتياطية ($added عنصر جديد)');
+    _save();
+    notifyListeners();
+  }
+
+  /// نص النسخة الاحتياطية الكاملة (v2) من الحالة الحالية.
+  String fullBackupJsonString() => fullBackupJson(
+        clients: _accountClients,
+        jobs: _accountJobs,
+        payments: _accountPayments,
+        log: _accountLog,
+        invoices: _invoices,
+        materials: _materialsLists,
+        calcItems: _calcItems,
+        calcRooms: _calcRooms,
+        calcMode: _calcMode.id,
+        calcMeta: _calcMeta,
+        settings: <String, dynamic>{
+          'invoiceTitle': _invoiceTitle,
+          'professionalName': _professionalName,
+          'professionalPhone': _professionalPhone,
+          'currencySymbol': _currencySymbol,
+          'showLogoOnInvoice': _showLogoOnInvoice,
+          'invoiceLogoBase64': _invoiceLogoBase64,
+          'themePreference': _themePreference,
+        },
+      );
+
+  // --- الفواتير وكشوف الخامات ---
+
+  void addInvoice(Invoice invoice) {
+    _invoices.insert(0, invoice);
+    _save();
+    notifyListeners();
+  }
+
+  /// حذف فاتورة (بتأكيد من الواجهة). الشغلانة والدفعات لا تُمسّ:
+  /// الفاتورة مستند فقط، والمال يعيش في الشغلانة.
+  void deleteInvoice(String id) {
+    _invoices.removeWhere((i) => i.id == id);
+    _save();
+    notifyListeners();
+  }
+
+  void addMaterialsList(MaterialsList list) {
+    _materialsLists.insert(0, list);
+    if (list.clientId != null && list.isSupplier) {
+      _logChange(list.clientId!,
+          'كشف خامات على الحساب: ${formatMoney(list.total)}');
+    }
+    _save();
+    notifyListeners();
+  }
+
+  void updateMaterialsList(MaterialsList list) {
+    final index = _materialsLists.indexWhere((m) => m.id == list.id);
+    if (index >= 0) {
+      _materialsLists[index] = list;
+      _save();
+      notifyListeners();
+    }
+  }
+
+  /// حذف كشف خامات (بتأكيد من الواجهة). يُسجَّل في سجل العميل
+  /// إن كان مربوطاً به.
+  void deleteMaterialsList(String id) {
+    final index = _materialsLists.indexWhere((m) => m.id == id);
+    if (index < 0) return;
+    final list = _materialsLists[index];
+    _materialsLists.removeAt(index);
+    if (list.clientId != null) {
+      _logChange(list.clientId!,
+          'تم حذف كشف خامات (${formatMoney(list.total)})');
+    }
     _save();
     notifyListeners();
   }

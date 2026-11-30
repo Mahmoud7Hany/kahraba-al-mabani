@@ -1,28 +1,254 @@
 // settings_page.dart — الإعدادات
-// حجم الخط، الثيم، شكل الأرقام، نسخ احتياطي، مسح التقدم، عن التطبيق.
+// المظهر (تلقائي/فاتح/ليلي)، حجم الخط، شكل الأرقام، بيانات
+// الفاتورة (عنوان واسم مهني وتليفون ولوجو وعملة)، نسخة احتياطية
+// كاملة واستعادة، فحص التحديثات، مسح التقدم، عن التطبيق.
 import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
+import '../../core/accounts.dart';
+import '../../core/app_version.dart';
 
 /// صفحة الإعدادات.
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.state});
   final AppState state;
 
   @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  late final TextEditingController _invoiceTitleController;
+  late final TextEditingController _professionalNameController;
+  late final TextEditingController _professionalPhoneController;
+  late final TextEditingController _currencyController;
+  String _updateStatus = '';
+  bool _checkingUpdate = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = widget.state;
+    _invoiceTitleController =
+        TextEditingController(text: state.invoiceTitle);
+    _professionalNameController =
+        TextEditingController(text: state.professionalName);
+    _professionalPhoneController =
+        TextEditingController(text: state.professionalPhone);
+    _currencyController =
+        TextEditingController(text: state.currencySymbol);
+  }
+
+  @override
+  void dispose() {
+    _invoiceTitleController.dispose();
+    _professionalNameController.dispose();
+    _professionalPhoneController.dispose();
+    _currencyController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickLogo() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.image,
+        withData: true,
+      );
+      final bytes = result?.files.single.bytes;
+      if (bytes == null) return;
+      if (bytes.length > 500 * 1024) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('الصورة كبيرة — اختر لوجو أصغر من 500 كيلوبايت')),
+        );
+        return;
+      }
+      widget.state.saveInvoiceSettings(
+        invoiceLogoBase64: base64Encode(bytes),
+        showLogoOnInvoice: true,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم رفع اللوجو')),
+      );
+      setState(() {});
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذّر رفع اللوجو')),
+      );
+    }
+  }
+
+  Future<void> _checkUpdate() async {
+    setState(() {
+      _checkingUpdate = true;
+      _updateStatus = 'جارٍ الفحص…';
+    });
+    try {
+      final response = await http
+          .get(Uri.parse(liveVersionUrl))
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        // build_number في الملف الحي نص ("8") — نقبل النص والرقم معاً.
+        final rawBuild = data['build_number'];
+        final liveBuild = rawBuild is num
+            ? rawBuild.toInt()
+            : int.tryParse(rawBuild.toString()) ?? 0;
+        setState(() {
+          _updateStatus = liveBuild > appBuildNumber
+              ? 'يوجد إصدار أحدث ($liveBuild) — حدّث التطبيق من الموقع.'
+              : 'تطبيقك محدّث — الإصدار الحالي هو الأحدث.';
+        });
+      } else {
+        setState(() {
+          _updateStatus =
+              'تعذّر الفحص (خطأ ${response.statusCode}) — تحقق من الاتصال.';
+        });
+      }
+    } catch (_) {
+      setState(() {
+        _updateStatus = 'تعذّر الفحص — تحقق من الاتصال بالإنترنت.';
+      });
+    } finally {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
+  }
+
+  Future<void> _exportFullBackup() async {
+    final state = widget.state;
+    final json = state.fullBackupJsonString();
+    await Clipboard.setData(ClipboardData(text: json));
+    state.setAccountsBackupAt(DateTime.now().toIso8601String());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+          content: Text('النسخة الاحتياطية الكاملة اتنسخت — احفظها في ملف')),
+    );
+    setState(() {});
+  }
+
+  Future<void> _importFullBackup() async {
+    final state = widget.state;
+    final importController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('استعادة نسخة احتياطية'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Text(
+                'الصق نص النسخة الاحتياطية الكاملة (JSON). الاستيراد دمج آمن: '
+                'تُضاف العناصر غير الموجودة فقط، ولا يُمسح أي عنصر حالي.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: importController,
+                decoration: const InputDecoration(
+                  labelText: 'نص النسخة الاحتياطية',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 6,
+              ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('استعادة'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      importController.dispose();
+      return;
+    }
+    final parsed = parseAccountsBackup(importController.text);
+    importController.dispose();
+    if (!mounted) return;
+    if (parsed == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('الملف ده مش نسخة احتياطية صحيحة')),
+      );
+      return;
+    }
+    state.importAccountsBackup(
+      clients: parsed.clients,
+      jobs: parsed.jobs,
+      payments: parsed.payments,
+      log: parsed.log,
+      invoices: parsed.invoices,
+      materials: parsed.materials,
+      calcItems: parsed.calcItems,
+      calcRooms: parsed.calcRooms,
+      calcMode: parsed.calcMode,
+      calcMeta: parsed.calcMeta,
+      settings: parsed.settings,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تمت استعادة النسخة الاحتياطية')),
+    );
+    setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
+    final logoBytes = state.invoiceLogoBase64;
+    Uint8List? logoImage;
+    if (logoBytes != null && logoBytes.isNotEmpty) {
+      try {
+        logoImage = base64Decode(logoBytes);
+      } catch (_) {
+        logoImage = null;
+      }
+    }
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: <Widget>[
         const Text('المظهر',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        SwitchListTile(
-          title: const Text('الوضع الغامق'),
-          subtitle: const Text('يعمل في كل الشاشات'),
-          value: state.darkMode,
-          onChanged: state.setDarkMode,
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          segments: const <ButtonSegment<String>>[
+            ButtonSegment<String>(
+              value: 'auto',
+              icon: Icon(Icons.brightness_auto),
+              label: Text('تلقائي'),
+            ),
+            ButtonSegment<String>(
+              value: 'light',
+              icon: Icon(Icons.light_mode),
+              label: Text('فاتح'),
+            ),
+            ButtonSegment<String>(
+              value: 'dark',
+              icon: Icon(Icons.dark_mode),
+              label: Text('ليلي'),
+            ),
+          ],
+          selected: <String>{state.themePreference},
+          onSelectionChanged: (selection) =>
+              state.setThemePreference(selection.first),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'التلقائي يتبع وضع النظام. وزر القمر/الشمس في الشريط العلوي يبدّل بين الفاتح والليلي بسرعة.',
         ),
         ListTile(
           title: const Text('حجم الخط'),
@@ -42,10 +268,124 @@ class SettingsPage extends StatelessWidget {
           onChanged: state.setArabicDigits,
         ),
         const Divider(),
+        const Text('بيانات الفاتورة',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _invoiceTitleController,
+          decoration: const InputDecoration(
+            labelText: 'عنوان الفاتورة',
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (value) =>
+              state.saveInvoiceSettings(title: value.trim()),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _professionalNameController,
+          decoration: const InputDecoration(
+            labelText: 'الاسم المهني (يظهر في الفاتورة)',
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (value) =>
+              state.saveInvoiceSettings(professionalName: value.trim()),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _professionalPhoneController,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'التليفون (يظهر في الفاتورة)',
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (value) =>
+              state.saveInvoiceSettings(professionalPhone: value.trim()),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _currencyController,
+          decoration: const InputDecoration(
+            labelText: 'العملة (رمز فقط — بلا تحويل مبالغ)',
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (value) =>
+              state.saveInvoiceSettings(currencySymbol: value.trim()),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text('لوجو الفاتورة',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                if (logoImage != null)
+                  Center(
+                    child: Image.memory(
+                      logoImage,
+                      width: 96,
+                      height: 96,
+                    ),
+                  ),
+                if (logoImage != null) const SizedBox(height: 8),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _pickLogo,
+                        icon: const Icon(Icons.upload),
+                        label: Text(
+                            logoImage == null ? 'رفع لوجو خاص' : 'تغيير اللوجو'),
+                      ),
+                    ),
+                    if (logoImage != null) ...<Widget>[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            state.saveInvoiceSettings(clearLogo: true);
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('حذف اللوجو'),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                SwitchListTile(
+                  title: const Text('إظهار اللوجو أعلى الفاتورة'),
+                  value: state.showLogoOnInvoice,
+                  contentPadding: EdgeInsets.zero,
+                  onChanged: (value) => state.saveInvoiceSettings(
+                      showLogoOnInvoice: value),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Divider(),
         const Text('البيانات',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         ListTile(
           leading: const Icon(Icons.backup),
+          title: const Text('نسخة احتياطية كاملة'),
+          subtitle: Text(
+            'كل الفواتير ونوتة العملاء وكشوف الخامات والحاسب في ملف واحد'
+            '${state.accountsBackupAt == null ? '' : ' — آخر نسخة: ${state.accountsBackupAt!.substring(0, 10)}'}',
+          ),
+          onTap: _exportFullBackup,
+        ),
+        ListTile(
+          leading: const Icon(Icons.restore),
+          title: const Text('استعادة نسخة احتياطية'),
+          subtitle: const Text('دمج آمن — لا يُمسح أي عنصر حالي'),
+          onTap: _importFullBackup,
+        ),
+        ListTile(
+          leading: const Icon(Icons.backup_outlined),
           title: const Text('نسخ احتياطي (تصدير التقدم)'),
           subtitle: const Text('ينسخ التقدم والعلامات كـ JSON'),
           onTap: () {
@@ -87,12 +427,55 @@ class SettingsPage extends StatelessWidget {
           },
         ),
         const Divider(),
+        const Text('التحديثات',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text(
+                  'الإصدار الحالي: $appVersion+$appBuildNumber',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _checkingUpdate ? null : _checkUpdate,
+                    icon: const Icon(Icons.system_update),
+                    label: Text(_checkingUpdate
+                        ? 'جارٍ الفحص…'
+                        : 'فحص التحديثات'),
+                  ),
+                ),
+                if (_updateStatus.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(_updateStatus),
+                ],
+                const SizedBox(height: 8),
+                const Text(
+                  'ملاحظة: التطبيق يعمل كصفحة ويب (PWA) والنسخة الحية واحدة للجميع؛ '
+                  'لا يوجد رجوع لإصدار سابق من داخل التطبيق.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Divider(),
         const Text('عن التطبيق',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         const ListTile(
           leading: Icon(Icons.info),
           title: Text('كهرباء المباني: من الصفر للاحتراف'),
-          subtitle: Text('الإصدار 1.2.0 • موسوعة تعليمية تعمل دون إنترنت'),
+          subtitle: Text(
+              'الإصدار $appVersion+$appBuildNumber • موسوعة تعليمية تعمل دون إنترنت'),
+        ),
+        const ListTile(
+          leading: Icon(Icons.person),
+          title: Text('صاحب التطبيق: محمود'),
         ),
         Card(
           color: AppColors.warningBg(context),
@@ -102,6 +485,13 @@ class SettingsPage extends StatelessWidget {
             subtitle: Text(
               'التطبيق تعليمي، والتنفيذ الفعلي مسؤولية الفني والمهندس، وأعمال الكهرباء خطر على الحياة. كل نتيجة حاسبة استرشادية، وكل سعر بتاريخه ومكتوب عليه "استرشادي".',
             ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Center(
+          child: Text(
+            '© محمود — كهرباء المباني',
+            style: TextStyle(fontSize: 12),
           ),
         ),
       ],

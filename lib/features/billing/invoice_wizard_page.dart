@@ -1,0 +1,657 @@
+// invoice_wizard_page.dart — معالج فاتورة جديدة في 3 خطوات:
+// 1 العميل، 2 البنود أو الغرف، 3 الحساب.
+// تبديل فوق بين «بالنقاط» و«بنود منفصلة»، وشريط إجمالي ثابت
+// تحت (إجمالي الشغل وعدد البنود أو الغرف/النقاط) وزر إنشاء.
+// الإنشاء يحفظ فاتورة + شغلانة مربوطة (مصدر الحقيقة المالية
+// يبقى الشغلانة).
+import 'package:flutter/material.dart';
+import '../../app/app_state.dart';
+import '../../app/theme.dart';
+import '../../core/accounts.dart';
+import '../../core/calculator.dart';
+import 'invoices_page.dart';
+import 'payment_sheet.dart';
+import 'room_calculator_page.dart';
+
+/// معالج فاتورة جديدة. [initialKind] إما 'points' أو 'items'.
+class InvoiceWizardPage extends StatefulWidget {
+  const InvoiceWizardPage({
+    super.key,
+    required this.state,
+    required this.initialKind,
+  });
+  final AppState state;
+  final String initialKind;
+
+  @override
+  State<InvoiceWizardPage> createState() => _InvoiceWizardPageState();
+}
+
+class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
+  int _step = 0;
+  late String _kind;
+  String? _clientId;
+  String _invoiceDate = '';
+  final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _agreedController = TextEditingController();
+  final TextEditingController _jobDescController = TextEditingController();
+  Set<String> _selectedRoomIds = <String>{};
+  final List<InvoiceLine> _itemLines = <InvoiceLine>[];
+  JobType _jobType = JobType.finishing;
+  bool _agreedEdited = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _kind = widget.initialKind == 'items' ? 'items' : 'points';
+    _invoiceDate = todayIso();
+    _selectedRoomIds =
+        widget.state.calcRooms.map((r) => r.id).toSet();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _agreedController.dispose();
+    _jobDescController.dispose();
+    super.dispose();
+  }
+
+  List<InvoiceLine> get _lines {
+    if (_kind == 'points') {
+      final rooms = widget.state.calcRooms
+          .where((r) => _selectedRoomIds.contains(r.id))
+          .toList();
+      return invoiceLines(
+          widget.state.calcItems, rooms, widget.state.calcMode);
+    }
+    return _itemLines;
+  }
+
+  double get _linesTotal => invoiceTotal(_lines);
+
+  int get _pointsCount {
+    if (_kind != 'points') return 0;
+    final rooms = widget.state.calcRooms
+        .where((r) => _selectedRoomIds.contains(r.id))
+        .toList();
+    return grandPointsTotal(rooms);
+  }
+
+  int get _roomsCount => _kind == 'points'
+      ? widget.state.calcRooms
+          .where((r) => _selectedRoomIds.contains(r.id))
+          .length
+      : 0;
+
+  void _syncAgreedDefault() {
+    if (!_agreedEdited) {
+      _agreedController.text = _linesTotal.toStringAsFixed(
+          _linesTotal.truncateToDouble() == _linesTotal ? 0 : 2);
+    }
+    if (_jobDescController.text.isEmpty) {
+      _jobDescController.text = _kind == 'points'
+          ? 'فاتورة نقاط — $_roomsCount غرفة، $_pointsCount نقطة'
+          : 'فاتورة بنود — ${_itemLines.length} بند';
+    }
+  }
+
+  Future<void> _createInvoice() async {
+    final state = widget.state;
+    final client = _clientId == null
+        ? null
+        : state.accountClients
+            .where((c) => c.id == _clientId)
+            .firstOrNull;
+    if (client == null) return;
+    final agreed =
+        double.tryParse(_agreedController.text) ?? _linesTotal;
+    final desc = _jobDescController.text.trim().isEmpty
+        ? 'فاتورة ${_kind == 'points' ? 'نقاط' : 'بنود'}'
+        : _jobDescController.text.trim();
+    final job = ClientJob(
+      id: newCalcId('job'),
+      clientId: client.id,
+      description: desc,
+      date: _invoiceDate,
+      type: _jobType,
+      agreedPrice: agreed,
+      status: JobStatus.ongoing,
+      linkedPoints: _pointsCount,
+      linkedTotal: _linesTotal,
+      linkedLines: List<InvoiceLine>.from(_lines),
+      linkedAt: todayIso(),
+    );
+    state.addClientJob(job);
+    final invoice = Invoice(
+      id: newCalcId('inv'),
+      clientId: client.id,
+      jobId: job.id,
+      date: _invoiceDate,
+      kind: _kind,
+      lines: List<InvoiceLine>.from(_lines),
+      total: _linesTotal,
+      createdAt: DateTime.now().toIso8601String(),
+    );
+    state.addInvoice(invoice);
+    if (!mounted) return;
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => InvoiceDetailPage(state: state, invoice: invoice),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _syncAgreedDefault();
+    final state = widget.state;
+    return Scaffold(
+      appBar: AppBar(title: const Text('فاتورة جديدة')),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            border: Border(
+              top: BorderSide(color: Theme.of(context).dividerColor),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                _kind == 'points'
+                    ? 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} • الغرف: $_roomsCount • النقاط: $_pointsCount'
+                    : 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} • البنود: ${_itemLines.length}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: <Widget>[
+                  if (_step > 0)
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => setState(() => _step--),
+                        child: const Text('رجوع'),
+                      ),
+                    ),
+                  if (_step > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _step < 2
+                          ? () {
+                              if (_step == 0 && _clientId == null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          'اختار عميلاً أولاً أو أضف عميلاً جديداً')),
+                                );
+                                return;
+                              }
+                              if (_step == 1 && _lines.isEmpty) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          'أضف بنداً واحداً على الأقل')),
+                                );
+                                return;
+                              }
+                              setState(() => _step++);
+                            }
+                          : _createInvoice,
+                      child: Text(_step < 2 ? 'التالي' : 'إنشاء الفاتورة'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: <Widget>[
+          SegmentedButton<String>(
+            segments: const <ButtonSegment<String>>[
+              ButtonSegment<String>(
+                value: 'points',
+                icon: Icon(Icons.calculate),
+                label: Text('بالنقاط'),
+              ),
+              ButtonSegment<String>(
+                value: 'items',
+                icon: Icon(Icons.list_alt),
+                label: Text('بنود منفصلة'),
+              ),
+            ],
+            selected: <String>{_kind},
+            onSelectionChanged: (selection) =>
+                setState(() => _kind = selection.first),
+          ),
+          const SizedBox(height: 16),
+          _stepIndicator(),
+          const SizedBox(height: 16),
+          if (_step == 0) _clientStep(),
+          if (_step == 1) _linesStep(),
+          if (_step == 2) _accountStep(),
+        ],
+      ),
+    );
+  }
+
+  Widget _stepIndicator() {
+    const titles = <String>['العميل', 'البنود', 'الحساب'];
+    return Row(
+      children: List<Widget>.generate(3, (i) {
+        final active = i == _step;
+        final done = i < _step;
+        return Expanded(
+          child: Row(
+            children: <Widget>[
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: active || done
+                    ? AppColors.primary
+                    : Theme.of(context).disabledColor,
+                child: Text(
+                  '${i + 1}',
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 12),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  titles[i],
+                  style: TextStyle(
+                    fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _clientStep() {
+    final state = widget.state;
+    final selectedClient = _clientId == null
+        ? null
+        : state.accountClients
+            .where((c) => c.id == _clientId)
+            .firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const Text('1 — العميل',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 12),
+        if (selectedClient == null) ...<Widget>[
+          TextField(
+            controller: _searchController,
+            decoration: const InputDecoration(
+              labelText: 'ابحث عن عميل بالاسم أو التليفون',
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          ...filterClients(
+            state.accountClients,
+            state.accountJobs,
+            state.accountPayments,
+            query: _searchController.text,
+            materials: state.materialsLists,
+          ).map((client) => Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.primary,
+                    child: Text(
+                      client.name.isEmpty ? '؟' : client.name[0],
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+                  title: Text(client.name),
+                  subtitle: Text(
+                      '${client.phone.isEmpty ? 'بلا تليفون' : client.phone}'
+                      '${client.address.isEmpty ? '' : ' — ${client.address}'}'),
+                  onTap: () => setState(() => _clientId = client.id),
+                ),
+              )),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final created =
+                    await showNewClientDialog(context, state);
+                if (created != null) {
+                  setState(() => _clientId = created.id);
+                }
+              },
+              icon: const Icon(Icons.person_add),
+              label: const Text('عميل جديد'),
+            ),
+          ),
+        ] else ...<Widget>[
+          Card(
+            color: AppColors.infoBg(context),
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: AppColors.primary,
+                child: Text(
+                  selectedClient.name.isEmpty
+                      ? '؟'
+                      : selectedClient.name[0],
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+              title: Text(selectedClient.name),
+              subtitle: Text(
+                  '${selectedClient.phone.isEmpty ? 'بلا تليفون' : selectedClient.phone}'
+                  '${selectedClient.address.isEmpty ? '' : ' — ${selectedClient.address}'}'),
+              trailing: TextButton(
+                onPressed: () => setState(() => _clientId = null),
+                child: const Text('تغيير'),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        ListTile(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(color: Theme.of(context).dividerColor),
+          ),
+          leading: const Icon(Icons.calendar_today),
+          title: Text('تاريخ الفاتورة: ${formatDateIso(_invoiceDate)}'),
+          trailing: const Icon(Icons.edit, size: 18),
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: DateTime.tryParse(_invoiceDate) ?? DateTime.now(),
+              firstDate: DateTime(2020),
+              lastDate: DateTime(2035),
+            );
+            if (picked != null) {
+              setState(() {
+                _invoiceDate =
+                    '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+              });
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _linesStep() {
+    final state = widget.state;
+    if (_kind == 'points') {
+      final rooms = state.calcRooms;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text('2 — الغرف والنقاط',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text(
+            'من حاسب الغرف — النظام الحالي: ${state.calcMode.title}. '
+            'علّم على الغرف الداخلة في هذه الفاتورة.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          if (rooms.isEmpty)
+            const Card(
+              child: ListTile(
+                title: Text(
+                    'لسه مفيش غرف في حاسب الغرف — أضف غرفاً ونقاطاً من هناك أولاً'),
+              ),
+            ),
+          ...rooms.map((room) {
+            final selected = _selectedRoomIds.contains(room.id);
+            return CheckboxListTile(
+              value: selected,
+              title: Text(room.name),
+              subtitle: Text(
+                  'إجمالي الغرفة: ${formatMoney(roomTotal(room, state.calcItems, state.calcMode), symbol: state.currencySymbol)} — ${room.counts.values.fold<int>(0, (a, b) => a + b)} نقطة'),
+              onChanged: (value) {
+                setState(() {
+                  if (value == true) {
+                    _selectedRoomIds.add(room.id);
+                  } else {
+                    _selectedRoomIds.remove(room.id);
+                  }
+                });
+              },
+            );
+          }),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('حاسب الغرف')),
+                    body: RoomCalculatorPage(state: state),
+                  ),
+                ),
+              ).then((_) => setState(() {
+                    _selectedRoomIds =
+                        _selectedRoomIds.union(state.calcRooms
+                            .map((r) => r.id)
+                            .toSet());
+                  })),
+              icon: const Icon(Icons.home_work),
+              label: const Text('فتح حاسب الغرف للتعديل'),
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const Text('2 — البنود المنفصلة',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        const Text(
+            'بنود مستقلة — مثلاً «تقفيل لوحة» كبند واحد بسعره.'),
+        const SizedBox(height: 12),
+        ..._itemLines.asMap().entries.map((entry) {
+          final index = entry.key;
+          final line = entry.value;
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: TextFormField(
+                          initialValue: line.label,
+                          decoration: const InputDecoration(
+                            labelText: 'اسم البند',
+                            border: OutlineInputBorder(),
+                          ),
+                          onChanged: (value) {
+                            _itemLines[index] = InvoiceLine(
+                              group: '',
+                              label: value,
+                              qty: line.qty,
+                              unitPrice: line.unitPrice,
+                            );
+                          },
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline,
+                            color: AppColors.danger),
+                        onPressed: () => setState(
+                            () => _itemLines.removeAt(index)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: TextFormField(
+                          initialValue:
+                              line.qty == 0 ? '' : '${line.qty}',
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'العدد',
+                            border: OutlineInputBorder(),
+                          ),
+                          onChanged: (value) {
+                            final qty = int.tryParse(value) ?? 0;
+                            _itemLines[index] = InvoiceLine(
+                              group: '',
+                              label: line.label,
+                              qty: qty,
+                              unitPrice: line.unitPrice,
+                            );
+                            setState(() {});
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextFormField(
+                          initialValue: line.unitPrice == 0
+                              ? ''
+                              : line.unitPrice.toStringAsFixed(
+                                  line.unitPrice.truncateToDouble() ==
+                                          line.unitPrice
+                                      ? 0
+                                      : 2),
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText:
+                                'سعر الوحدة (${state.currencySymbol})',
+                            border: const OutlineInputBorder(),
+                          ),
+                          onChanged: (value) {
+                            final price = double.tryParse(value) ?? 0;
+                            _itemLines[index] = InvoiceLine(
+                              group: '',
+                              label: line.label,
+                              qty: line.qty,
+                              unitPrice: price,
+                            );
+                            setState(() {});
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'إجمالي البند: ${formatMoney(line.total, symbol: state.currencySymbol)}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => setState(() => _itemLines.add(InvoiceLine(
+                  group: '',
+                  label: '',
+                  qty: 1,
+                  unitPrice: 0,
+                ))),
+            icon: const Icon(Icons.add),
+            label: const Text('إضافة بند'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _accountStep() {
+    final state = widget.state;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const Text('3 — الحساب',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'إجمالي البنود: ${formatMoney(_linesTotal, symbol: state.currencySymbol)}',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+                if (_kind == 'points')
+                  Text(
+                      'الغرف: $_roomsCount • النقاط: $_pointsCount • النظام: ${state.calcMode.title}'),
+                if (_kind == 'items')
+                  Text('عدد البنود: ${_itemLines.length}'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _agreedController,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: 'السعر المتفق عليه (${state.currencySymbol})',
+            border: const OutlineInputBorder(),
+          ),
+          onChanged: (_) => _agreedEdited = true,
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _jobDescController,
+          decoration: const InputDecoration(
+            labelText: 'وصف الشغلانة',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<JobType>(
+          value: _jobType,
+          decoration: const InputDecoration(
+            labelText: 'نوع الشغلانة',
+            border: OutlineInputBorder(),
+          ),
+          items: JobType.values
+              .map((t) => DropdownMenuItem<JobType>(
+                    value: t,
+                    child: Text(t.title),
+                  ))
+              .toList(),
+          onChanged: (value) =>
+              setState(() => _jobType = value ?? JobType.finishing),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'سيتم إنشاء الفاتورة مع شغلانة مربوطة بنفس السعر المتفق عليه، '
+          'وتظهر في نوتة العميل وفي التقارير.',
+        ),
+      ],
+    );
+  }
+}
