@@ -39,6 +39,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
   final List<InvoiceLine> _itemLines = <InvoiceLine>[];
   JobType _jobType = JobType.finishing;
   bool _agreedEdited = false;
+  bool _jobDescEdited = false;
 
   @override
   void initState() {
@@ -89,7 +90,10 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
       _agreedController.text = _linesTotal.toStringAsFixed(
           _linesTotal.truncateToDouble() == _linesTotal ? 0 : 2);
     }
-    if (_jobDescController.text.isEmpty) {
+    // الوصف الافتراضي يتحدّث مع البنود طالما المستخدم لم يعدّله بنفسه
+    // (قبل الإصلاح كان يتثبّت على «0 غرفة، 0 نقطة» من الخطوة 0
+    // لأنه كان يُكتب مرة واحدة فقط عندما يكون الحقل فارغاً).
+    if (!_jobDescEdited) {
       _jobDescController.text = _kind == 'points'
           ? 'فاتورة نقاط — $_roomsCount غرفة، $_pointsCount نقطة'
           : 'فاتورة بنود — ${_itemLines.length} بند';
@@ -160,12 +164,17 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Text(
-                _kind == 'points'
-                    ? 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} • الغرف: $_roomsCount • النقاط: $_pointsCount'
-                    : 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} • البنود: ${_itemLines.length}',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
+              // نص الإجمالي للعرض فقط — IgnorePointer حتى لا يمر hit-test
+              // على فقرة عربية في الويب (نفس عطل محرك Flutter المذكور
+              // تحت عند أزرار التالي/رجوع).
+              IgnorePointer(
+                child: Text(
+                  _kind == 'points'
+                      ? 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} • الغرف: $_roomsCount • النقاط: $_pointsCount'
+                      : 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} • البنود: ${_itemLines.length}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
               ),
               const SizedBox(height: 10),
               Row(
@@ -174,7 +183,10 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => setState(() => _step--),
-                        child: const Text('رجوع'),
+                        // نفس عطل محرك الويب المذكور تحت عند زرار «التالي»:
+                        // نص الزرار ملفوف بـ IgnorePointer حتى لا يمر
+                        // hit-test على الفقرة العربية نفسها.
+                        child: const IgnorePointer(child: Text('رجوع')),
                       ),
                     ),
                   if (_step > 0) const SizedBox(width: 8),
@@ -201,7 +213,20 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                               setState(() => _step++);
                             }
                           : _createInvoice,
-                      child: Text(_step < 2 ? 'التالي' : 'إنشاء الفاتورة'),
+                      // عطل محرك Flutter للويب (HTML renderer) — لا تلمس:
+                      // النقر على نص عربي داخل الزرار بيوقّع hit-test النص
+                      // في المحرك (layout_fragmenter.dart:
+                      // ‏_getClosestCharacterInRange — clamp بمدى معكوس
+                      // لفقرة RTL) فيرمي «Invalid argument: 297.2...»
+                      // والضغطة بتضيع من غير أي رسالة ولا انتقال للخطوة
+                      // التالية. لفّ النص بـ IgnorePointer بيمنع الـ hit-test
+                      // على الفقرة نفسها، والزرار نفسه لسه بيستقبل الضغطة
+                      // عادي (الـ InkWell فوق النص في الشجرة) — فالزرار
+                      // بيشتغل في كل الخطوات الثلاث.
+                      child: IgnorePointer(
+                        child: Text(
+                            _step < 2 ? 'التالي' : 'إنشاء الفاتورة'),
+                      ),
                     ),
                   ),
                 ],
@@ -335,7 +360,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                 }
               },
               icon: const Icon(Icons.person_add),
-              label: const Text('عميل جديد'),
+              label: const IgnorePointer(child: Text('عميل جديد')),
             ),
           ),
         ] else ...<Widget>[
@@ -449,7 +474,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                             .toSet());
                   })),
               icon: const Icon(Icons.home_work),
-              label: const Text('فتح حاسب الغرف للتعديل'),
+              label: const IgnorePointer(child: Text('فتح حاسب الغرف للتعديل')),
             ),
           ),
         ],
@@ -577,7 +602,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                   unitPrice: 0,
                 ))),
             icon: const Icon(Icons.add),
-            label: const Text('إضافة بند'),
+            label: const IgnorePointer(child: Text('إضافة بند')),
           ),
         ),
       ],
@@ -629,6 +654,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
             labelText: 'وصف الشغلانة',
             border: OutlineInputBorder(),
           ),
+          onChanged: (_) => _jobDescEdited = true,
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<JobType>(

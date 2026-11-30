@@ -3,6 +3,11 @@
 // عليها متبقي)، تفصيل فاتورة (سطور + المتفق عليه والمستلم
 // والمتبقي + PDF/واتساب/نسخ + حذف بتأكيد — الشغلانة والدفعات
 // المرتبطة بالفاتورة لا تُمسّ).
+// ملاحظة: نصوص أزرار تفصيل الفاتورة ملفوفة بـ IgnorePointer —
+// النقر على نص عربي داخل زرار بيوقّع hit-test النص في محرك
+// Flutter للويب (layout_fragmenter: clamp بمدى معكوس لفقرة RTL)
+// فالضغطة بتضيع. الشرح الكامل في invoice_wizard_page.dart
+// عند زرار «التالي».
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../app/app_state.dart';
@@ -508,7 +513,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                 child: ElevatedButton.icon(
                   onPressed: _sharePdf,
                   icon: const Icon(Icons.picture_as_pdf),
-                  label: const Text('مشاركة PDF'),
+                  label: const IgnorePointer(child: Text('مشاركة PDF')),
                 ),
               ),
               const SizedBox(width: 8),
@@ -516,7 +521,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                 child: OutlinedButton.icon(
                   onPressed: _printPdf,
                   icon: const Icon(Icons.print),
-                  label: const Text('طباعة'),
+                  label: const IgnorePointer(child: Text('طباعة')),
                 ),
               ),
             ],
@@ -528,7 +533,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                 child: OutlinedButton.icon(
                   onPressed: _shareWhatsApp,
                   icon: const Icon(Icons.chat),
-                  label: const Text('واتساب'),
+                  label: const IgnorePointer(child: Text('واتساب')),
                 ),
               ),
               const SizedBox(width: 8),
@@ -546,7 +551,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                     }
                   },
                   icon: const Icon(Icons.copy),
-                  label: const Text('نسخ النص'),
+                  label: const IgnorePointer(child: Text('نسخ النص')),
                 ),
               ),
             ],
@@ -571,7 +576,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                 }
               },
               icon: const Icon(Icons.delete_outline),
-              label: const Text('حذف الفاتورة'),
+              label: const IgnorePointer(child: Text('حذف الفاتورة')),
             ),
           ),
         ],

@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/accounts.dart';
+import '../core/backup.dart';
 import '../core/calculator.dart';
 import '../core/jobs.dart';
 
@@ -91,6 +92,17 @@ class AppState extends ChangeNotifier {
   bool get onboardingDone => _onboardingDone;
   Set<String> get completedChapters => _completedChapters;
   Set<String> get bookmarks => _bookmarks;
+  Map<String, List<bool>> get checklists =>
+      Map<String, List<bool>>.unmodifiable(_checklists);
+  Map<String, String> get notes => Map<String, String>.unmodifiable(_notes);
+  Map<String, double> get quizScores =>
+      Map<String, double>.unmodifiable(_quizScores);
+  Map<String, Map<String, double>> get calcInputs =>
+      Map<String, Map<String, double>>.unmodifiable(_calcInputs);
+  Map<String, double> get trainingScores =>
+      Map<String, double>.unmodifiable(_trainingScores);
+  Map<String, String> get maintenanceDone =>
+      Map<String, String>.unmodifiable(_maintenanceDone);
   String? get lastReadChapter => _lastReadChapter;
   String get projectType => _projectType;
   int get rooms => _rooms;
@@ -935,28 +947,121 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// نص النسخة الاحتياطية الكاملة (v2) من الحالة الحالية.
-  String fullBackupJsonString() => fullBackupJson(
-        clients: _accountClients,
-        jobs: _accountJobs,
-        payments: _accountPayments,
-        log: _accountLog,
-        invoices: _invoices,
-        materials: _materialsLists,
-        calcItems: _calcItems,
-        calcRooms: _calcRooms,
-        calcMode: _calcMode.id,
-        calcMeta: _calcMeta,
-        settings: <String, dynamic>{
-          'invoiceTitle': _invoiceTitle,
-          'professionalName': _professionalName,
-          'professionalPhone': _professionalPhone,
-          'currencySymbol': _currencySymbol,
-          'showLogoOnInvoice': _showLogoOnInvoice,
-          'invoiceLogoBase64': _invoiceLogoBase64,
-          'themePreference': _themePreference,
-        },
+  /// نص النسخة الاحتياطية الكاملة (v3) من الحالة الحالية:
+  /// ملف واحد فيه كل شيء — الحسابات والحاسب والإعدادات
+  /// والتقدم وبيانات التطبيق. (انظر lib/core/backup.dart)
+  String fullBackupJsonString() => encodeFullBackup(
+        FullBackupData(
+          exportedAt: DateTime.now().toIso8601String(),
+          clients: List<AccountClient>.from(_accountClients),
+          jobs: List<ClientJob>.from(_accountJobs),
+          payments: List<AccountPayment>.from(_accountPayments),
+          log: List<ChangeLogEntry>.from(_accountLog),
+          invoices: List<Invoice>.from(_invoices),
+          materials: List<MaterialsList>.from(_materialsLists),
+          trash: List<TrashEntry>.from(_accountTrash),
+          calcItems: List<CalcItem>.from(_calcItems),
+          calcRooms: List<CalcRoom>.from(_calcRooms),
+          calcMode: _calcMode.id,
+          calcMeta: Map<String, dynamic>.from(_calcMeta),
+          pointCounts: Map<String, int>.from(_pointCounts),
+          pointPrices: Map<String, double>.from(_pointPrices),
+          calcInputs: Map<String, Map<String, double>>.from(_calcInputs),
+          lastEstimate: Map<String, dynamic>.from(_lastEstimate),
+          billingForm: Map<String, dynamic>.from(_billingForm),
+          invoiceTitle: _invoiceTitle,
+          professionalName: _professionalName,
+          professionalPhone: _professionalPhone,
+          currencySymbol: _currencySymbol,
+          showLogoOnInvoice: _showLogoOnInvoice,
+          invoiceLogoBase64: _invoiceLogoBase64,
+          themePreference: _themePreference,
+          fontScale: _fontScale,
+          arabicDigits: _arabicDigits,
+          completed: _completedChapters.toList(),
+          bookmarks: _bookmarks.toList(),
+          lastRead: _lastReadChapter,
+          checklists: Map<String, List<bool>>.from(_checklists),
+          trainingScores: Map<String, double>.from(_trainingScores),
+          maintenanceDone: Map<String, String>.from(_maintenanceDone),
+          notes: Map<String, String>.from(_notes),
+          quizScores: Map<String, double>.from(_quizScores),
+          projectType: _projectType,
+          rooms: _rooms,
+          floors: _floors,
+          jobPlans: List<JobPlan>.from(_jobs),
+          onboardingDone: _onboardingDone,
+        ),
       );
+
+  /// استعادة نسخة احتياطية كاملة (v3): استبدال كل بيانات
+  /// الحسابات والحاسب والإعدادات والتقدم الحالية بمحتوى الملف.
+  /// تُستدعى فقط بعد تحقق صارم من الملف (parseFullBackup)
+  /// وتأكيد واضح من المستخدم — البيانات الحالية تُفقد.
+  void restoreFullBackup(FullBackupData data) {
+    _accountClients = List<AccountClient>.from(data.clients);
+    _accountJobs = List<ClientJob>.from(data.jobs);
+    _accountPayments = List<AccountPayment>.from(data.payments);
+    _accountLog = List<ChangeLogEntry>.from(data.log);
+    _invoices = List<Invoice>.from(data.invoices);
+    _materialsLists = List<MaterialsList>.from(data.materials);
+    _accountTrash = List<TrashEntry>.from(data.trash);
+    _calcItems = List<CalcItem>.from(data.calcItems);
+    _calcRooms = List<CalcRoom>.from(data.calcRooms);
+    _calcMode = pricingModeFromId(data.calcMode);
+    _calcMeta = Map<String, dynamic>.from(data.calcMeta);
+    _pointCounts
+      ..clear()
+      ..addAll(data.pointCounts);
+    _pointPrices
+      ..clear()
+      ..addAll(data.pointPrices);
+    _calcInputs
+      ..clear()
+      ..addAll(data.calcInputs);
+    _lastEstimate = Map<String, dynamic>.from(data.lastEstimate);
+    _billingForm = Map<String, dynamic>.from(data.billingForm);
+    _invoiceTitle = data.invoiceTitle;
+    _professionalName = data.professionalName;
+    _professionalPhone = data.professionalPhone;
+    _currencySymbol = data.currencySymbol;
+    _showLogoOnInvoice = data.showLogoOnInvoice;
+    _invoiceLogoBase64 = data.invoiceLogoBase64;
+    _themePreference = data.themePreference;
+    _darkMode = data.themePreference == 'dark';
+    _fontScale = data.fontScale;
+    _arabicDigits = data.arabicDigits;
+    _completedChapters
+      ..clear()
+      ..addAll(data.completed);
+    _bookmarks
+      ..clear()
+      ..addAll(data.bookmarks);
+    _lastReadChapter = data.lastRead;
+    _checklists
+      ..clear()
+      ..addAll(data.checklists);
+    _trainingScores
+      ..clear()
+      ..addAll(data.trainingScores);
+    _maintenanceDone
+      ..clear()
+      ..addAll(data.maintenanceDone);
+    _notes
+      ..clear()
+      ..addAll(data.notes);
+    _quizScores
+      ..clear()
+      ..addAll(data.quizScores);
+    _projectType = data.projectType;
+    _rooms = data.rooms;
+    _floors = data.floors;
+    _jobs = List<JobPlan>.from(data.jobPlans);
+    _onboardingDone = data.onboardingDone;
+    _logChange('', 'تمت استعادة نسخة احتياطية كاملة (استبدال)');
+    _save();
+    notifyListeners();
+  }
 
   // --- الفواتير وكشوف الخامات ---
 

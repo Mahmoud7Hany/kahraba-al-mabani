@@ -289,21 +289,53 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
 Future<AccountClient?> showNewClientDialog(
   BuildContext context,
   AppState state,
-) async {
-  final nameController = TextEditingController();
-  final phoneController = TextEditingController();
-  final addressController = TextEditingController();
-  final notesController = TextEditingController();
-  final created = await showDialog<AccountClient>(
+) {
+  return showDialog<AccountClient>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => _NewClientDialog(state: state),
+  );
+}
+
+/// حوار «عميل جديد» — الكنترولرز مملوكة للـ State نفسه وتتكنسل في
+/// dispose بتاعه (بعد ما الحوار يتشال تماماً من الشجرة).
+/// ممنوع ترجعها متغيرات محلية في showNewClientDialog وتتكنسل بعد
+/// await showDialog — الحوار لسه بيتحرك (exit animation) والحقول لسه
+/// مmounted فأي rebuild وقتها (مثلاً فقدان الفوكس) بيقرأ كنترولر
+/// متكنسل وبيطلع شاشة خطأ حمرا والحوار بيتعلق مفتوح.
+class _NewClientDialog extends StatefulWidget {
+  const _NewClientDialog({required this.state});
+
+  final AppState state;
+
+  @override
+  State<_NewClientDialog> createState() => _NewClientDialogState();
+}
+
+class _NewClientDialogState extends State<_NewClientDialog> {
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _notesController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    _addressController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
       title: const Text('عميل جديد'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             TextField(
-              controller: nameController,
+              controller: _nameController,
               decoration: const InputDecoration(
                 labelText: 'اسم العميل *',
                 border: OutlineInputBorder(),
@@ -311,7 +343,7 @@ Future<AccountClient?> showNewClientDialog(
             ),
             const SizedBox(height: 8),
             TextField(
-              controller: phoneController,
+              controller: _phoneController,
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
                 labelText: 'التليفون',
@@ -320,7 +352,7 @@ Future<AccountClient?> showNewClientDialog(
             ),
             const SizedBox(height: 8),
             TextField(
-              controller: addressController,
+              controller: _addressController,
               decoration: const InputDecoration(
                 labelText: 'العنوان',
                 border: OutlineInputBorder(),
@@ -328,7 +360,7 @@ Future<AccountClient?> showNewClientDialog(
             ),
             const SizedBox(height: 8),
             TextField(
-              controller: notesController,
+              controller: _notesController,
               decoration: const InputDecoration(
                 labelText: 'ملاحظات',
                 border: OutlineInputBorder(),
@@ -345,7 +377,7 @@ Future<AccountClient?> showNewClientDialog(
         ),
         ElevatedButton(
           onPressed: () {
-            final name = nameController.text.trim();
+            final name = _nameController.text.trim();
             if (name.isEmpty) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('اكتب اسم العميل')),
@@ -355,23 +387,18 @@ Future<AccountClient?> showNewClientDialog(
             final client = AccountClient(
               id: newCalcId('client'),
               name: name,
-              phone: phoneController.text.trim(),
-              address: addressController.text.trim(),
-              notes: notesController.text.trim(),
+              phone: _phoneController.text.trim(),
+              address: _addressController.text.trim(),
+              notes: _notesController.text.trim(),
               createdAt: todayIso(),
               updatedAt: todayIso(),
             );
-            state.addAccountClient(client);
+            widget.state.addAccountClient(client);
             Navigator.of(context).pop(client);
           },
           child: const Text('حفظ'),
         ),
       ],
-    ),
-  );
-  nameController.dispose();
-  phoneController.dispose();
-  addressController.dispose();
-  notesController.dispose();
-  return created;
+    );
+  }
 }

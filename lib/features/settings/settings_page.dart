@@ -9,8 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
-import '../../core/accounts.dart';
 import '../../core/app_version.dart';
+import '../../core/backup.dart';
 
 /// صفحة الإعدادات.
 class SettingsPage extends StatefulWidget {
@@ -121,43 +121,112 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  /// حفظ نسخة احتياطية كاملة: تنزيل ملف حقيقي واحد فيه كل شيء
+  /// (العملاء والفواتير والحاسب والإعدادات والتقدم).
   Future<void> _exportFullBackup() async {
     final state = widget.state;
-    final json = state.fullBackupJsonString();
-    await Clipboard.setData(ClipboardData(text: json));
-    state.setAccountsBackupAt(DateTime.now().toIso8601String());
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text('النسخة الاحتياطية الكاملة اتنسخت — احفظها في ملف')),
-    );
-    setState(() {});
+    final fileName = backupFileName();
+    try {
+      final savedPath = await FilePicker.saveFile(
+        dialogTitle: 'حفظ نسخة احتياطية كاملة',
+        fileName: fileName,
+        type: FileType.custom,
+        allowedExtensions: <String>['json'],
+        bytes: utf8.encode(state.fullBackupJsonString()),
+      );
+      if (!mounted) return;
+      if (savedPath == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم إلغاء حفظ النسخة الاحتياطية')),
+        );
+        return;
+      }
+      state.setAccountsBackupAt(DateTime.now().toIso8601String());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text('تم حفظ النسخة الاحتياطية الكاملة ($fileName)')),
+      );
+      setState(() {});
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('تعذّر حفظ النسخة الاحتياطية — حاول مجدداً')),
+      );
+    }
   }
 
+  /// استعادة من ملف: منتقي ملفات، ثم تحقق صارم من الملف قبل
+  /// أي تغيير، ثم حوار تأكيد واضح (استبدال)، ثم الاستعادة.
   Future<void> _importFullBackup() async {
     final state = widget.state;
-    final importController = TextEditingController();
+    final result = await FilePicker.pickFiles(
+      dialogTitle: 'استعادة من ملف نسخة احتياطية',
+      type: FileType.custom,
+      allowedExtensions: <String>['json'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+    final bytes = result.files.single.bytes;
+    if (bytes == null || bytes.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('تعذّر قراءة الملف — تأكد أنه ملف JSON سليم')),
+      );
+      return;
+    }
+    late final String text;
+    try {
+      text = utf8.decode(bytes);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('تعذّر قراءة الملف — تأكد أنه ملف JSON سليم')),
+      );
+      return;
+    }
+    // التحقق أولاً — قبل أي تغيير في البيانات الحالية.
+    final parsed = parseFullBackup(text);
+    if (!mounted) return;
+    if (parsed == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'الملف ده مش نسخة احتياطية صحيحة — اختر ملف نسخة احتياطية '
+              'من التطبيق (kahraba-backup-....json)'),
+        ),
+      );
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('استعادة نسخة احتياطية'),
+        title: const Text('استعادة نسخة احتياطية؟'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               const Text(
-                'الصق نص النسخة الاحتياطية الكاملة (JSON). الاستيراد دمج آمن: '
-                'تُضاف العناصر غير الموجودة فقط، ولا يُمسح أي عنصر حالي.',
+                'سيتم استبدال كل بيانات الحسابات والحاسب الحالية '
+                'بمحتوى هذا الملف، وستفقد البيانات الحالية نهائياً.',
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: importController,
-                decoration: const InputDecoration(
-                  labelText: 'نص النسخة الاحتياطية',
-                  border: OutlineInputBorder(),
-                ),
-                maxLines: 6,
+              Text(
+                'محتوى الملف:\n'
+                '• ${parsed.clients.length} عميل، ${parsed.jobs.length} شغلانة، '
+                '${parsed.payments.length} دفعة\n'
+                '• ${parsed.invoices.length} فاتورة، '
+                '${parsed.materials.length} كشف خامات\n'
+                '• حاسب الغرف: ${parsed.calcRooms.length} غرفة، '
+                '${parsed.calcItems.length} بند\n'
+                '• التقدم والعلامات والإعدادات ستُستبدل أيضاً',
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'تاريخ النسخة: ${parsed.exportedAt.length >= 10 ? parsed.exportedAt.substring(0, 10) : parsed.exportedAt}',
               ),
             ],
           ),
@@ -174,34 +243,16 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
     );
-    if (confirmed != true) {
-      importController.dispose();
-      return;
-    }
-    final parsed = parseAccountsBackup(importController.text);
-    importController.dispose();
-    if (!mounted) return;
-    if (parsed == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('الملف ده مش نسخة احتياطية صحيحة')),
-      );
-      return;
-    }
-    state.importAccountsBackup(
-      clients: parsed.clients,
-      jobs: parsed.jobs,
-      payments: parsed.payments,
-      log: parsed.log,
-      invoices: parsed.invoices,
-      materials: parsed.materials,
-      calcItems: parsed.calcItems,
-      calcRooms: parsed.calcRooms,
-      calcMode: parsed.calcMode,
-      calcMeta: parsed.calcMeta,
-      settings: parsed.settings,
-    );
+    if (confirmed != true || !mounted) return;
+    state.restoreFullBackup(parsed);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('تمت استعادة النسخة الاحتياطية')),
+      SnackBar(
+        content: Text(
+          'تمت الاستعادة: ${parsed.clients.length} عميل، '
+          '${parsed.invoices.length} فاتورة، '
+          '${parsed.payments.length} دفعة — كل البيانات رجعت',
+        ),
+      ),
     );
     setState(() {});
   }
@@ -371,17 +422,20 @@ class _SettingsPageState extends State<SettingsPage> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         ListTile(
           leading: const Icon(Icons.backup),
-          title: const Text('نسخة احتياطية كاملة'),
+          title: const Text('حفظ نسخة احتياطية كاملة'),
           subtitle: Text(
-            'كل الفواتير ونوتة العملاء وكشوف الخامات والحاسب في ملف واحد'
+            'ينزّل ملفاً واحداً فيه كل شيء — العملاء والفواتير '
+            'والحاسب والإعدادات والتقدم'
             '${state.accountsBackupAt == null ? '' : ' — آخر نسخة: ${state.accountsBackupAt!.substring(0, 10)}'}',
           ),
           onTap: _exportFullBackup,
         ),
         ListTile(
           leading: const Icon(Icons.restore),
-          title: const Text('استعادة نسخة احتياطية'),
-          subtitle: const Text('دمج آمن — لا يُمسح أي عنصر حالي'),
+          title: const Text('استعادة من ملف'),
+          subtitle: const Text(
+              'يرجّع كل شيء من ملف نسخة احتياطية — يستبدل البيانات '
+              'الحالية بعد تأكيدك، والملف الغلط لا يغيّر شيئاً'),
           onTap: _importFullBackup,
         ),
         ListTile(

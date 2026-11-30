@@ -2,6 +2,10 @@
 // غرف ونقاط، نظاما تسعير (عادي/قديم بالمتوسط)، أسعار قابلة
 // للتعديل، وفاتورة (PDF / طباعة / واتساب / نسخ).
 // كل تغيير يُحفظ فوراً في AppState (محلي وأوفلاين).
+// ملاحظة: نصوص أزرار الصفحة ملفوفة بـ IgnorePointer — النقر على نص
+// عربي داخل زرار بيوقّع hit-test النص في محرك Flutter للويب
+// (layout_fragmenter: clamp بمدى معكوس لفقرة RTL) فالضغطة بتضيع.
+// الشرح الكامل في invoice_wizard_page.dart عند زرار «التالي».
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../app/app_state.dart';
@@ -374,7 +378,7 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
             ElevatedButton.icon(
               onPressed: _addRoom,
               icon: const Icon(Icons.add),
-              label: const Text('أضف'),
+              label: const IgnorePointer(child: Text('أضف')),
             ),
           ],
         ),
@@ -408,7 +412,7 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
                   OutlinedButton.icon(
                     onPressed: _loadSample,
                     icon: const Icon(Icons.visibility),
-                    label: const Text('جرّب مثال جاهز'),
+                    label: const IgnorePointer(child: Text('جرّب مثال جاهز')),
                   ),
                 ],
               ),
@@ -501,7 +505,7 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
             ElevatedButton.icon(
               onPressed: _addItem,
               icon: const Icon(Icons.add),
-              label: const Text('أضف بند'),
+              label: const IgnorePointer(child: Text('أضف بند')),
             ),
           ],
         ),
