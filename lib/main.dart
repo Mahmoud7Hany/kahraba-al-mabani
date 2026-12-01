@@ -430,8 +430,12 @@ class _ShellState extends State<Shell> {
             BottomNavigationBarItem(
                 icon: Icon(Icons.calculate), label: 'الحاسب'),
             BottomNavigationBarItem(icon: Icon(Icons.build), label: 'الأدوات'),
+            // menu_book بدل article: الخط المشذّب على الموقع الحي (نسخة
+            // قديمة من MaterialIcons) مفيهوش glyph الـ article فالتبويب
+            // كان بيظهر من غير أيقونة — وmenu_book موجود في الخط الحي
+            // ومستعمل في 5 أماكن في التطبيق فمضمون في أي subset.
             BottomNavigationBarItem(
-                icon: Icon(Icons.article), label: 'المراجع'),
+                icon: Icon(Icons.menu_book), label: 'المراجع'),
           ],
         ),
       ),
