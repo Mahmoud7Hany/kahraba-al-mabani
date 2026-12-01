@@ -31,7 +31,12 @@ class JobsPage extends StatelessWidget {
                 ),
               ),
               icon: const Icon(Icons.add),
-              label: const Text('بدء شغل جديد'),
+              // IgnorePointer: النقر على نص عربي داخل زرار يوقّع
+              // hit-test النص في محرك Flutter للويب ويبلع الضغطة
+              // (عطل 1.4.1) — النص للعرض فقط والزرار يستقبل الضغطة.
+              label: const IgnorePointer(
+                child: Text('بدء شغل جديد'),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -68,7 +73,7 @@ class JobsPage extends StatelessWidget {
                           : '${job.typeTitle} — ${job.customerName}',
                     ),
                     subtitle: Text(
-                      'إجمالي ${job.totalPrice.toStringAsFixed(0)} جنيه • متبقي ${job.remaining.toStringAsFixed(0)} جنيه',
+                      'إجمالي ${job.totalPriceText} • متبقي ${job.remainingText}',
                     ),
                     trailing: const Icon(Icons.arrow_back_ios, size: 16),
                     onTap: () => Navigator.of(context).push(
@@ -300,13 +305,22 @@ class _NewJobFormPageState extends State<_NewJobFormPage> {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () {
+                // اسم الزبون مطلوب: فاضي (حتى بعد التعبئة التلقائية
+                // من قسم المحاسبة) يمنع الإنشاء برسالة واضحة.
+                if (_name.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('اكتب اسم الزبون الأول')),
+                  );
+                  return;
+                }
                 final job = newJobPlan(
                   type: widget.type,
-                  customerName: _name.text,
+                  customerName: _name.text.trim(),
                   phone: _phone.text,
                   address: _address.text,
                   scope: _scope.text,
-                  totalPrice: double.tryParse(_price.text) ?? 0,
+                  // سعر فاضي أو غير صالح → null = «غير محدد» (مش 0).
+                  totalPrice: double.tryParse(_price.text.trim()),
                   downPayment: double.tryParse(_down.text) ?? 0,
                   startDate: _start.text,
                 );
@@ -320,7 +334,13 @@ class _NewJobFormPageState extends State<_NewJobFormPage> {
                 );
               },
               icon: const Icon(Icons.check),
-              label: const Text('إنشاء الخطة'),
+              // IgnorePointer: النقر على نص عربي داخل زرار يوقّع
+              // hit-test النص في محرك Flutter للويب ويبلع الضغطة
+              // من غير أي رسالة — فشل حياً 5 مرات (عطل 1.4.1).
+              // النص للعرض فقط والزرار نفسه يستقبل الضغطة.
+              label: const IgnorePointer(
+                child: Text('إنشاء الخطة'),
+              ),
             ),
           ),
         ],
@@ -385,11 +405,19 @@ class _JobDetailPageState extends State<JobDetailPage> {
                   actions: <Widget>[
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('إلغاء'),
+                      // IgnorePointer: نفس عطل hit-test النص العربي
+                      // في محرك الويب — النص للعرض فقط.
+                      child: const IgnorePointer(
+                        child: Text('إلغاء'),
+                      ),
                     ),
                     ElevatedButton(
                       onPressed: () => Navigator.of(context).pop(true),
-                      child: const Text('حذف'),
+                      // IgnorePointer: نفس عطل hit-test النص العربي
+                      // في محرك الويب — النص للعرض فقط.
+                      child: const IgnorePointer(
+                        child: Text('حذف'),
+                      ),
                     ),
                   ],
                 ),
@@ -445,12 +473,12 @@ class _JobDetailPageState extends State<JobDetailPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    'السعر المتفق عليه: ${job.totalPrice.toStringAsFixed(0)} جنيه',
+                    'السعر المتفق عليه: ${job.totalPriceText}',
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   Text('الدفعة المقدمة: ${job.downPayment.toStringAsFixed(0)} جنيه'),
                   Text(
-                    'المتبقي عند التسليم: ${job.remaining.toStringAsFixed(0)} جنيه',
+                    'المتبقي عند التسليم: ${job.remainingText}',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ],

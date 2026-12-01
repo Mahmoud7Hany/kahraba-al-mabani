@@ -163,7 +163,14 @@ class _HomePageState extends State<HomePage> {
                   : 'الحاسبات والقوائم وحاسبة النقط مظبوطة على مشروعك',
             ),
             trailing: const Icon(Icons.arrow_back_ios, size: 16),
-            onTap: () => _push(ProjectsPage(state: state)),
+            // لو مفيش مشروع مختار، الكارت يفتح معالج التأسيس مباشرة
+            // على خطوة اختيار النوع (بدل «مشاريعي» الفاضية)؛
+            // ولو فيه مشروع يفتح «مشاريعي» زي ما كان.
+            onTap: () => _push(
+              project == null
+                  ? FoundingPage(state: state)
+                  : ProjectsPage(state: state),
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -232,7 +239,7 @@ class _HomePageState extends State<HomePage> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          childAspectRatio: 1.35,
+          childAspectRatio: 1.0,
           children: <Widget>[
             _FeatureCard(
               icon: Icons.foundation,
@@ -380,8 +387,11 @@ class _FeatureCard extends StatelessWidget {
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
+                  height: 1.4,
                 ),
-                maxLines: 1,
+                // سطرين عشان عنوان زي «عدة وسلامة وأعطال» ما يتقصّرش
+                // (كان بيتقصّر لـ «عدة وسلامة وأعط...» بسطر واحد).
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 4),

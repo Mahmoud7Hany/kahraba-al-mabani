@@ -312,11 +312,15 @@ class _MaterialsPageState extends State<MaterialsPage> {
                               border: OutlineInputBorder(),
                             ),
                             onChanged: (value) {
+                              // اقرأ البند الحالي من القائمة لا من متغير
+                              // الـ closure (بيبقى قديماً بعد أي rebuild،
+                              // فكان يكتب الاسم ثم يمحوه تحديث الكمية).
+                              final current = _items[index];
                               _items[index] = MaterialItem(
                                 name: value,
-                                qty: item.qty,
-                                brand: item.brand,
-                                unitPrice: item.unitPrice,
+                                qty: current.qty,
+                                brand: current.brand,
+                                unitPrice: current.unitPrice,
                               );
                             },
                           ),
@@ -343,11 +347,12 @@ class _MaterialsPageState extends State<MaterialsPage> {
                             ),
                             onChanged: (value) {
                               final qty = int.tryParse(value) ?? 0;
+                              final current = _items[index];
                               _items[index] = MaterialItem(
-                                name: item.name,
+                                name: current.name,
                                 qty: qty,
-                                brand: item.brand,
-                                unitPrice: item.unitPrice,
+                                brand: current.brand,
+                                unitPrice: current.unitPrice,
                               );
                               setState(() {});
                             },
@@ -362,11 +367,12 @@ class _MaterialsPageState extends State<MaterialsPage> {
                               border: OutlineInputBorder(),
                             ),
                             onChanged: (value) {
+                              final current = _items[index];
                               _items[index] = MaterialItem(
-                                name: item.name,
-                                qty: item.qty,
+                                name: current.name,
+                                qty: current.qty,
                                 brand: value,
-                                unitPrice: item.unitPrice,
+                                unitPrice: current.unitPrice,
                               );
                             },
                           ),
@@ -391,10 +397,11 @@ class _MaterialsPageState extends State<MaterialsPage> {
                               ),
                               onChanged: (value) {
                                 final price = double.tryParse(value);
+                                final current = _items[index];
                                 _items[index] = MaterialItem(
-                                  name: item.name,
-                                  qty: item.qty,
-                                  brand: item.brand,
+                                  name: current.name,
+                                  qty: current.qty,
+                                  brand: current.brand,
                                   unitPrice: price,
                                 );
                                 setState(() {});

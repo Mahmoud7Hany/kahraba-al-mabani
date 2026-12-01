@@ -208,7 +208,11 @@ class JobPlan {
     required this.handoverDone,
     required this.notes,
     required this.createdAt,
-  });
+  }) {
+    // سعر 0 (قديم أو متسجَّل من غير اتفاق) = «غير محدد» مش صفر —
+    // عشان العرض ما يقولش «إجمالي 0 جنيه» والمتبقي ما يبانش مدفوعاً.
+    if (totalPrice == 0) totalPrice = null;
+  }
 
   factory JobPlan.fromJson(Map<String, dynamic> json) => JobPlan(
         id: json['id'] as String,
@@ -217,7 +221,8 @@ class JobPlan {
         phone: json['phone'] as String? ?? '',
         address: json['address'] as String? ?? '',
         scope: json['scope'] as String? ?? '',
-        totalPrice: (json['totalPrice'] as num?)?.toDouble() ?? 0,
+        // غايب أو 0 (شغلانات قديمة) → null = «غير محدد».
+        totalPrice: (json['totalPrice'] as num?)?.toDouble(),
         downPayment: (json['downPayment'] as num?)?.toDouble() ?? 0,
         startDate: json['startDate'] as String? ?? '',
         durationDays: (json['durationDays'] as num?)?.toInt() ?? 1,
@@ -237,7 +242,10 @@ class JobPlan {
   String phone;
   String address;
   String scope;
-  double totalPrice;
+
+  /// السعر المتفق عليه — null يعني «غير محدد» (فاضي عند الإنشاء،
+  /// أو شغلانة قديمة بسعر 0).
+  double? totalPrice;
   double downPayment;
   String startDate;
   int durationDays;
@@ -254,8 +262,20 @@ class JobPlan {
   /// المراحل (تتولد من النوع).
   List<JobStage> get stages => stagesForJob(type);
 
-  /// المتبقي من الحساب.
-  double get remaining => (totalPrice - downPayment).clamp(0, double.infinity);
+  /// المتبقي من الحساب — null لما السعر غير محدد (مش 0، عشان
+  /// ما يبانش كأنه مدفوع بالكامل).
+  double? get remaining =>
+      totalPrice == null ? null : (totalPrice! - downPayment).clamp(0, double.infinity);
+
+  /// نص السعر للعرض: «X جنيه» أو «غير محدد».
+  String get totalPriceText => totalPrice == null
+      ? 'غير محدد'
+      : '${totalPrice!.toStringAsFixed(0)} جنيه';
+
+  /// نص المتبقي للعرض: «X جنيه» أو «غير محدد».
+  String get remainingText => remaining == null
+      ? 'غير محدد'
+      : '${remaining!.toStringAsFixed(0)} جنيه';
 
   /// نسبة إتمام المراحل.
   double get progress {
@@ -297,7 +317,8 @@ JobPlan newJobPlan({
   String phone = '',
   String address = '',
   String scope = '',
-  double totalPrice = 0,
+  // null = السعر مش متفق عليه بعد (فاضي في النموذج) → «غير محدد».
+  double? totalPrice,
   double downPayment = 0,
   String startDate = '',
 }) {

@@ -74,14 +74,31 @@ class _SearchPageState extends State<SearchPage> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: DropdownButtonFormField<String>(
               value: _volumeFilter,
+              // موسّع عشان قيمة الاختيار (عنوان مجلد طويل) ما تفيضش
+              // بره الشاشة من الشمال — كان بيعمل overflow 592px عند 360.
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'فلتر بالمجلد',
                 border: OutlineInputBorder(),
               ),
               items: <DropdownMenuItem<String>>[
-                const DropdownMenuItem(value: 'all', child: Text('كل المجلدات')),
+                const DropdownMenuItem(
+                  value: 'all',
+                  child: Text(
+                    'كل المجلدات',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 ..._volumes.map(
-                  (v) => DropdownMenuItem(value: v.id, child: Text(v.title)),
+                  (v) => DropdownMenuItem(
+                    value: v.id,
+                    child: Text(
+                      v.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
               ],
               onChanged: (value) =>

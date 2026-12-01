@@ -128,7 +128,12 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     id: 'ohm',
     title: 'قانون أوم والقدرة',
     category: 'تحميل وحماية',
-    desc: 'V = I × R ، و P = V × I ، و P = I² × R',
+    desc:
+        // معادلة لاتينية كاملة: نفس صيغة صفحة القوانين، ملفوفة بعزل
+        // ثنائي الاتجاه (LRI ‏U+2066 … PDI ‏U+2069) عشان تظهر LTR
+        // بالترتيب الصحيح حرفياً في سياق RTL — من غير العزل «و»
+        // العربية كانت بتتعكس وتبان شبه «g».
+        '\u2066V = I × R  •  P = V × I  •  P = I² × R\u2069',
     fields: const <CalcField>[
       CalcField(key: 'i', label: 'التيار', unit: 'أمبير', def: 10),
       CalcField(key: 'r', label: 'المقاومة', unit: 'أوم', def: 22),
@@ -292,7 +297,10 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     id: 'vdrop',
     title: 'هبوط الجهد',
     category: 'أسلاك',
-    desc: 'VD = (2 × L × I × ρ) / A لفاز واحد و (√3 × L × I × ρ) / A لثلاثة فاز',
+    // المعادلتان اللاتينيتان معزولتان (LRI … PDI) عشان كل واحدة
+    // تظهر بالترتيب الصحيح حرفياً وسط النص العربي.
+    desc:
+        '\u2066VD = (2 × L × I × ρ) / A\u2069 لفاز واحد و \u2066(√3 × L × I × ρ) / A\u2069 لثلاثة فاز',
     fields: const <CalcField>[
       CalcField(key: 'i', label: 'التيار', unit: 'أمبير', def: 16),
       CalcField(key: 'len', label: 'طول المسار', unit: 'متر', def: 30),
@@ -352,7 +360,9 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     id: 'breaker',
     title: 'اختيار القاطع',
     category: 'تحميل وحماية',
-    desc: 'الأمبيرية القياسية والمنحنى مع التحقق من Ib ≤ In ≤ Iz',
+    // المعادلة معزولة (LRI … PDI) عشان تظهر «Ib ≤ In ≤ Iz» حرفياً —
+    // من غير العزل بتتعكس في RTL وحرف I بيبان شبه الرقم 1 («1b»).
+    desc: 'الأمبيرية القياسية والمنحنى مع التحقق من \u2066Ib ≤ In ≤ Iz\u2069',
     fields: const <CalcField>[
       CalcField(key: 'ib', label: 'تيار الحمل Ib', unit: 'أمبير', def: 14),
       CalcField(
@@ -658,7 +668,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     id: 'generator',
     title: 'حاسبة المولد',
     category: 'أنظمة احتياطية',
-    desc: 'kVA المطلوب مع هامش 25% وتيار بدء الموتور',
+    desc: '\u2066kVA\u2069 المطلوب مع هامش 25% وتيار بدء الموتور',
     fields: const <CalcField>[
       CalcField(key: 'kw', label: 'إجمالي الأحمال', unit: 'كيلوواط', def: 10),
       CalcField(key: 'motor', label: 'قدرة أكبر موتور', unit: 'كيلوواط', def: 3),
@@ -739,7 +749,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     id: 'pf',
     title: 'تحسين معامل القدرة',
     category: 'تحميل وحماية',
-    desc: 'kVAr = P × (tan φ1 − tan φ2)',
+    desc: '\u2066kVAr = P × (tan φ1 − tan φ2)\u2069',
     fields: const <CalcField>[
       CalcField(key: 'kw', label: 'القدرة الفعالة', unit: 'كيلوواط', def: 10),
       CalcField(key: 'cos1', label: 'معامل القدرة الحالي', def: 0.8),
@@ -804,7 +814,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     id: 'units',
     title: 'محول وحدات',
     category: 'تكاليف',
-    desc: 'مم² إلى AWG، واط إلى كيلوواط، حصان إلى كيلوواط',
+    desc: 'مم² إلى \u2066AWG\u2069، واط إلى كيلوواط، حصان إلى كيلوواط',
     fields: const <CalcField>[
       CalcField(
         key: 'section',

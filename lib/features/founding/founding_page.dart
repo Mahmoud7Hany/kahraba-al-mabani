@@ -131,7 +131,9 @@ class _FoundingPageState extends State<FoundingPage> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 1.6,
+            // نسبة أعرض قليلاً عشان وصف النوع (سطرين) ما يفيضش —
+            // كان بيعمل overflow ‏9.3px عند 390 (نفس عيب شبكة الرئيسية).
+            childAspectRatio: 1.35,
             children: projectTypes.map((t) {
               final selected = _type == t.id;
               return Card(
