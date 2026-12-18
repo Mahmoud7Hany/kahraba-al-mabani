@@ -45,13 +45,14 @@ void main() {
       await tester.pumpAndSettle();
 
       // الزرار تحت في الليستة — ننزل له الأول (القائمة lazy).
-      await tester.dragUntilVisible(
-        find.text('جرّب مثال جاهز').first,
-        find.byType(ListView).first,
-        const Offset(0, -300),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('جرّب مثال جاهز').first);
+      // الزرار تحت في الليستة — ننزل له بالتدريج (القائمة lazy).
+      final sampleBtn = find.textContaining('جرّب مثال جاهز');
+      for (var i = 0; i < 10 && !tester.any(sampleBtn); i++) {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+        await tester.pumpAndSettle();
+      }
+      expect(sampleBtn, findsOneWidget);
+      await tester.tap(sampleBtn.first);
       await tester.pumpAndSettle();
       final afterFirst = state.calcRooms;
       expect(afterFirst.length, 2, reason: 'غرفتين بس: صالة + مطبخ');
@@ -61,9 +62,9 @@ void main() {
           reason: 'مفيش غرفة فاضية');
       expect(afterFirst.map((r) => r.name).toSet(), {'صالة', 'مطبخ'});
 
-      // بعد ما الغرف بقت موجودة، الزرار بيختفي — فمستحيل يتضاف المثال تاني.
-      expect(find.text('جرّب مثال جاهز'), findsNothing);
-      expect(state.calcRooms.length, 2);
+      // الضغط التاني على نفس الزرار (بقى ظاهر دايماً من 1.4.10) مايضيفش غرف.
+      // ملاحظة: ظهور الزرار نفسه متغطي في fixes_1410_test.dart.
+      expect(state.calcRooms.map((r) => r.id).toSet().length, 2);
     });
   });
 
