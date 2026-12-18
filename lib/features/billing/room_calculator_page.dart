@@ -299,8 +299,18 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
     final idByName = <String, String>{
       for (final item in state.calcItems) item.name: item.id,
     };
-    final sala = state.addCalcRoom('صالة');
-    final kitchen = state.addCalcRoom('مطبخ');
+    // 19/12/2026 (عيب 1): المثال مايضيفش غرفة مكررة ولا فاضية — لو
+    // الغرفة موجودة بنفس الاسم بنستخدمها ونعبّي أعدادها، ومش بنضيف
+    // غير اللي ناقص فعلاً.
+    CalcRoom ensureRoom(String name) {
+      final existing =
+          state.calcRooms.where((r) => r.name == name).toList();
+      if (existing.isNotEmpty) return existing.first;
+      return state.addCalcRoom(name);
+    }
+
+    final sala = ensureRoom('صالة');
+    final kitchen = ensureRoom('مطبخ');
     void setCounts(CalcRoom room, Map<String, int> wanted) {
       final next = Map<String, int>.from(room.counts);
       wanted.forEach((name, count) {

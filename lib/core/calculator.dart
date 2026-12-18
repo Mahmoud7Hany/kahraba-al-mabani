@@ -13,6 +13,7 @@
 // قاعدة ثابتة: الأسعار الافتراضية هنا استرشادية وبتاريخها، وقابلة
 // للتعديل من المستخدم — التطبيق لا يفرض سعراً على أحد.
 import 'dart:convert';
+import 'dart:math' as math;
 import 'billing.dart';
 
 /// مصدر الأسعار الافتراضية (يظهر في الواجهة مع كل سعر).
@@ -170,8 +171,17 @@ class CalcRoom {
 }
 
 /// معرّف فريد محلي (للغرف والبنود والعملاء).
-String newCalcId(String prefix) =>
-    '${prefix}_${DateTime.now().microsecondsSinceEpoch}';
+/// عدّاد يضمن إن كل معرّف مختلف حتى لو اتولدوا في نفس اللحظة
+/// (19/12/2026 — عيب 1): على الويب دقة الساعة مللي ثانية، فاستدعاءين
+/// ورا بعض كانوا بياخدوا نفس المعرّف — وده اللي كان بيخلي «جرّب مثال
+/// جاهز» يعمل غرفتين بنفس الـid واحدة فاضية.
+int _calcIdSeq = 0;
+
+String newCalcId(String prefix) {
+  _calcIdSeq++;
+  final rand = math.Random().nextInt(1 << 20);
+  return '${prefix}_${DateTime.now().microsecondsSinceEpoch}_${_calcIdSeq}_$rand';
+}
 
 /// رقم غير سالب من أي مدخل (نص أو رقم) — القيم الفاسدة تصبح صفراً.
 double toSafeMoney(dynamic value) {

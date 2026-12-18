@@ -664,6 +664,9 @@ class ContinueCard extends StatelessWidget {
     final dark = Ui.isDark(context);
     final ink = dark ? const Color(0xFF1B2A44) : AppColors.primary;
     return AppCard(
+      // 19/12/2026 (عيب 3ب): الكارت كله بقى قابل للضغط — قبل كده كان
+      // الزرار الأبيض بس، والضغط على العنوان مايعملش حاجة.
+      onTap: onTap,
       color: dark ? const Color(0xFF1B2A44) : AppColors.primary,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

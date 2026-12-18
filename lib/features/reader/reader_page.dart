@@ -83,6 +83,18 @@ class _ReaderPageState extends State<ReaderPage> {
         final max = _scrollController.position.maxScrollExtent;
         if (saved > 1 && max > 0) {
           _scrollController.jumpTo(saved.clamp(0.0, max));
+          // 19/12/2026 (عيب 3أ): بعد القفزة بنعيد حساب النسبة من الموضع
+          // الفعلي — قبل كده كانت بتتحسب قبل ما المحتوى يتخطّط كامل
+          // فتظهر 7% وبعد لحظة تبقى 12% على نفس المكان.
+          if (_scrollController.hasClients) {
+            final newMax = _scrollController.position.maxScrollExtent;
+            if (newMax > 0) {
+              setState(() {
+                _scrollProgress =
+                    (_scrollController.offset / newMax).clamp(0.0, 1.0);
+              });
+            }
+          }
         }
       });
     }

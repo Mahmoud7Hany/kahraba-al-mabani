@@ -61,8 +61,9 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
     super.initState();
     _kind = widget.initialKind == 'items' ? 'items' : 'points';
     _invoiceDate = todayIso();
-    _selectedRoomIds =
-        widget.state.calcRooms.map((r) => r.id).toSet();
+    // 19/12/2026 (قرار حوده): الفاتورة الجديدة تبدأ فاضية — مفيش غرفة
+    // متعلمة صح، ومفيش أي حاجة بتتعدى من فاتورة للي بعدها.
+    _selectedRoomIds = <String>{};
     // القيم الافتراضية بتتحسب بعد أول إطار — ممنوع نكتب في كنترولر
     // أثناء build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -235,10 +236,16 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                   // تعديل 18/12/2026 (إصلاح عيب): خطوة ١ مكانت
                   // بتعرض إجمالي ولا بنود قبل ما تختار حاجة — كانت
                   // بتقرا من حاسب الغرف فتظهر أرقام مالهاش معنى هنا.
+                  // 19/12/2026 (عيب 2): النص كان بيفضل يقول «اختار العميل»
+                  // حتى بعد ما يختاره. بقى بيوضّح الحالة الحقيقية.
                   _step == 0
-                      ? 'اختار العميل، وبعدها الإجمالي هيظهر هنا'
+                      ? (_clientId == null
+                          ? 'اختار العميل، وبعدها الإجمالي هيظهر هنا'
+                          : 'العميل متختار — دوس «التالي» عشان البنود')
                       : _kind == 'points'
-                          ? 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} · الغرف: $_roomsCount · النقاط: $_pointsCount'
+                          ? 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} · '
+                              'الغرف المختارة: $_roomsCount · النقاط: $_pointsCount'
+                              '${_skippedInvoicedCount == 0 ? '' : ' · $_skippedInvoicedCount غرفة متفوتَرة مش داخلة الحساب'}'
                           : 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} · البنود: ${_itemLines.length}',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
@@ -500,10 +507,35 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
     );
   }
 
+  /// أسماء الغرف اللي اتفحصت فعلاً في فواتير محفوظة (19/12/2026).
+  /// بتتعرض في الشاشة بعلامة «متفوتَرة» وما بتتحسبش غير لو المستخدم
+  /// علّم عليها بنفسه.
+  /// عدد الغرف المتفوتَرة اللي المستخدم لسه ما علّمش عليها.
+  int get _skippedInvoicedCount {
+    if (_kind != 'points') return 0;
+    final names = _invoicedRoomNames;
+    return widget.state.calcRooms
+        .where((r) =>
+            names.contains(r.name.trim()) &&
+            !_selectedRoomIds.contains(r.id))
+        .length;
+  }
+
+  Set<String> get _invoicedRoomNames {
+    final names = <String>{};
+    for (final inv in widget.state.invoices) {
+      for (final line in inv.lines) {
+        if (line.group.trim().isNotEmpty) names.add(line.group.trim());
+      }
+    }
+    return names;
+  }
+
   Widget _linesStep() {
     final state = widget.state;
     if (_kind == 'points') {
       final rooms = state.calcRooms;
+      final invoicedNames = _invoicedRoomNames;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -525,11 +557,36 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
             ),
           ...rooms.map((room) {
             final selected = _selectedRoomIds.contains(room.id);
+            final invoiced = invoicedNames.contains(room.name.trim());
             return CheckboxListTile(
               value: selected,
-              title: Text(room.name),
+              title: Row(
+                children: <Widget>[
+                  Flexible(child: Text(room.name)),
+                  if (invoiced) ...<Widget>[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.amber.withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'متفوتَرة',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
               subtitle: Text(
-                  'إجمالي الغرفة: ${formatMoney(roomTotal(room, state.calcItems, state.calcMode), symbol: state.currencySymbol)} — ${room.counts.values.fold<int>(0, (a, b) => a + b)} نقطة'),
+                  'إجمالي الغرفة: ${formatMoney(roomTotal(room, state.calcItems, state.calcMode), symbol: state.currencySymbol)} — ${room.counts.values.fold<int>(0, (a, b) => a + b)} نقطة'
+                  '${invoiced ? ' · متفوترة قبل كده — هتتحسب بس لو علّمت عليها' : ''}'),
               onChanged: (value) {
                 setState(() {
                   if (value == true) {
@@ -554,10 +611,8 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                 ),
               ).then((_) {
                 if (!mounted) return;
-                setState(() {
-                  _selectedRoomIds = _selectedRoomIds.union(
-                      state.calcRooms.map((r) => r.id).toSet());
-                });
+                // مفيش تعليم تلقائي لأي غرفة جديدة — المستخدم هو اللي يختار.
+                setState(() {});
                 _syncAgreedDefault();
               }),
               icon: const Icon(Icons.home_work),
