@@ -38,6 +38,10 @@ class _ReaderPageState extends State<ReaderPage> {
   Chapter? _chapter;
   bool _loading = true;
   double _scrollProgress = 0;
+  /// موضع لسه مستني يترجع: بنحاول في أول إطار وبعدين مع كل تغيّر في
+  /// المقاييس — أحياناً المحتوى لسه ما اتخطّطش فـmaxScrollExtent = 0
+  /// في أول إطار، والقفزة بتضيع (19/12/2026).
+  double? _pendingRestore;
   final ScrollController _scrollController = ScrollController();
   List<ChapterRef> _siblings = <ChapterRef>[];
 
@@ -79,7 +83,9 @@ class _ReaderPageState extends State<ReaderPage> {
         if (!mounted || !_scrollController.hasClients) return;
         final saved = widget.state.scrollFor(widget.ref.id);
         final max = _scrollController.position.maxScrollExtent;
+        if (saved > 1) _pendingRestore = saved;
         if (saved > 1 && max > 0) {
+          _pendingRestore = null;
           _scrollController.jumpTo(saved.clamp(0.0, max));
           // 19/12/2026 (عيب 3أ): بعد القفزة بنعيد حساب النسبة من الموضع
           // الفعلي — قبل كده كانت بتتحسب قبل ما المحتوى يتخطّط كامل
@@ -333,6 +339,13 @@ class _ReaderPageState extends State<ReaderPage> {
   /// (نفس المصدر اللي بيحدد الموضع الفعلي). آمنة قبل التخطيط.
   void _recomputeProgress() {
     if (!mounted || !_scrollController.hasClients) return;
+    final maxNow = _scrollController.position.maxScrollExtent;
+    final pending = _pendingRestore;
+    if (pending != null && maxNow > 0) {
+      _pendingRestore = null;
+      _scrollController.jumpTo(pending.clamp(0.0, maxNow));
+      return; // الإشعار الجاي بعد القفزة بيحدّث النسبة
+    }
     final value = progressFraction(_scrollController.offset,
         _scrollController.position.maxScrollExtent);
     if ((value - _scrollProgress).abs() > 0.001) {
