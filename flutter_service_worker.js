@@ -13,8 +13,8 @@ const RESOURCES = {"canvaskit/chromium/canvaskit.js.symbols": "a012ed99ccba193cf
 "canvaskit/skwasm.js.symbols": "262f4827a1317abb59d71d6c587a93e2",
 "canvaskit/canvaskit.js": "66177750aff65a66cb07bb44b8c6422b",
 "canvaskit/canvaskit.wasm": "1f237a213d7370cf95f443d896176460",
-"version.json": "a85de1b34930f3eb592013c0c00dade9",
-"flutter_bootstrap.js": "a537300a3ba92056a523aa7a9af3f0ca",
+"version.json": "1ab9c0d787d6c36b9bdda3c9522ec866",
+"flutter_bootstrap.js": "aa4d93d45efb78441006b40d6e49031e",
 "assets/NOTICES": "37def041c997a1347a004166db4c82ea",
 "assets/packages/cupertino_icons/assets/CupertinoIcons.ttf": "e986ebe42ef785b27164c36a9abc7818",
 "assets/FontManifest.json": "69a95fcd8f9323d15f7fee19ff49f667",
@@ -72,18 +72,16 @@ const RESOURCES = {"canvaskit/chromium/canvaskit.js.symbols": "a012ed99ccba193cf
 "assets/assets/content/v3a-c5.json": "39240cfddff11d2ab5baa5ca6a0f9d57",
 "assets/AssetManifest.bin": "a43f5d735cd193eb7f8e1970c459da15",
 "assets/AssetManifest.bin.json": "1f2d9d7b26e2ddb55f493b38caea66d8",
-"index.html": "b5c62c65a969db072d37fcddf150ba83",
-"/": "b5c62c65a969db072d37fcddf150ba83",
+"index.html": "9ef9fa20da48a4e3e25e7e477d0f8378",
+"/": "9ef9fa20da48a4e3e25e7e477d0f8378",
 "manifest.json": "7fe5d86a6b9c3fc56f37062c7344ab95",
-"main.dart.js": "b65774314bf7967928988097f5ccc49e",
+"kahraba-al-mabani.apk": "7fa6bee926e3d9bcefe456597465bac8",
+"main.dart.js": "d2f8445c524a3779fa33b0e937ecdf83",
 "flutter.js": "f393d3c16b631f36852323de8e583132"};
 // The application shell files that are downloaded before a service worker can
 // start.
-const CORE = ["main.dart.js",
-"index.html",
-"flutter_bootstrap.js",
-"assets/AssetManifest.bin.json",
-"assets/FontManifest.json"];
+// offline-fetch-handler-v2: كل ملفات التطبيق تتخزن وقت التثبيت
+const CORE = Object.keys(RESOURCES);
 
 // During install, the TEMP cache is populated with the application shell files.
 self.addEventListener("install", (event) => {
@@ -157,42 +155,31 @@ self.addEventListener("activate", function(event) {
 });
 // The fetch handler redirects requests for RESOURCE files to the service
 // worker cache.
+// offline-fetch-handler-v2: كاش أولاً لكل طلب من نفس الأصل، ولو مش موجود
+// نجيبه من الشبكة ونحفظه، ولو الشبكة وقعت والطلب تنقّل نرجّع index.html.
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== 'GET') {
-    return;
-  }
-  var origin = self.location.origin;
-  var key = event.request.url.substring(origin.length + 1);
-  // Redirect URLs to the index.html
-  if (key.indexOf('?v=') != -1) {
-    key = key.split('?v=')[0];
-  }
-  if (event.request.url == origin || event.request.url.startsWith(origin + '/#') || key == '') {
-    key = '/';
-  }
-  // If the URL is not the RESOURCE list then return to signal that the
-  // browser should take over.
-  if (!RESOURCES[key]) {
-    return;
-  }
-  // If the URL is the index.html, perform an online-first request.
-  if (key == '/') {
-    return onlineFirst(event);
-  }
-  event.respondWith(caches.open(CACHE_NAME)
-    .then((cache) =>  {
-      return cache.match(event.request).then((response) => {
-        // Either respond with the cached resource, or perform a fetch and
-        // lazily populate the cache only if the resource was successfully fetched.
-        return response || fetch(event.request).then((response) => {
-          if (response && Boolean(response.ok)) {
-            cache.put(event.request, response.clone());
-          }
-          return response;
-        });
-      })
-    })
-  );
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(req, {ignoreSearch: true});
+    if (cached) return cached;
+    try {
+      const fresh = await fetch(req);
+      if (fresh && fresh.ok && !url.pathname.endsWith('/')) {
+        await cache.put(req, fresh.clone());
+      }
+      return fresh;
+    } catch (err) {
+      if (req.mode === 'navigate') {
+        const idx = await cache.match('index.html', {ignoreSearch: true});
+        if (idx) return idx;
+      }
+      throw err;
+    }
+  })());
 });
 self.addEventListener('message', (event) => {
   // SkipWaiting can be used to immediately activate a waiting service worker.
