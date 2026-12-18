@@ -12,6 +12,7 @@ import 'accounts_common.dart';
 import 'invoice_pdf.dart';
 import 'materials_page.dart';
 import 'payment_sheet.dart';
+import '../../app/ui.dart';
 
 /// تفصيل عميل.
 class ClientDetailPage extends StatefulWidget {
@@ -141,7 +142,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
         .toList();
     final log = state.logForClient(client.id);
     return Scaffold(
-      appBar: AppBar(title: Text(client.name)),
+      appBar: BrandAppBar(showBack: true, title: client.name),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[

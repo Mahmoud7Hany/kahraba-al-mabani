@@ -1,3 +1,5 @@
+// تعديل 18/12/2026 (إصلاح عيب): أزرار PDF/طباعة/واتساب/نسخ النص
+// بقت صفّين 2×2 بدل صف واحد ضيّق (كانت طالعة دواير بنص مقطّع).
 // materials_page.dart — كشف خامات: إنشاء وتعديل ومعاينة.
 // بيانات العميل (ربط من النوتة)، ملاحظة اختيارية، وضعان:
 // «أنا هجيبها للزبون» (بأسعار — تُسجَّل خامات على حسابه) أو
@@ -12,6 +14,7 @@ import '../../core/accounts.dart';
 import '../../core/calculator.dart';
 import 'accounts_common.dart';
 import 'invoice_pdf.dart';
+import '../../app/ui.dart';
 
 /// صفحة كشف خامات: إنشاء جديد أو تعديل/عرض موجود.
 class MaterialsPage extends StatefulWidget {
@@ -176,8 +179,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
             .firstOrNull;
     final total = _current.total;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isNew ? 'كشف خامات جديد' : 'كشف خامات'),
+      appBar: BrandAppBar(showBack: true, title: _isNew ? 'كشف خامات جديد' : 'كشف خامات',
         actions: <Widget>[
           if (!_isNew)
             IconButton(
@@ -198,8 +200,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                 }
               },
             ),
-        ],
-      ),
+        ],),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[
@@ -255,6 +256,15 @@ class _MaterialsPageState extends State<MaterialsPage> {
             maxLines: 2,
           ),
           const SizedBox(height: 16),
+          // تلميح أول مرة: يعني إيه كشف خامات (يتقفل ويفضل مقفول).
+          TermHint(
+            id: 'materials_list',
+            alreadySeen: widget.state.hintSeen('materials_list'),
+            onSeen: widget.state.markHintSeen,
+            text: 'كشف الخامات = قائمة المواد المستخدمة وكمياتها وأسعارها. '
+                'لو أنت اللي هتجيبها بتتحسب على حساب العميل، ولو هو '
+                'اللي هيشتريها بيتطبع من غير أسعار.',
+          ),
           // الوضع
           const Text('مين هيجيب الخامات؟',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -465,6 +475,9 @@ class _MaterialsPageState extends State<MaterialsPage> {
             ),
           ),
           const SizedBox(height: 8),
+          // تعديل 18/12/2026 (إصلاح عيب): الأربعة أزرار كانوا في صف واحد
+          // على عرض 390 فمكانش النص بيدخل فبقوا دواير بنص مقطّع فوق بعض.
+          // بقوا صفّين (2×2) بأيقونة ونص واضح، ونفس الوظائف بالحرف.
           Row(
             children: <Widget>[
               Expanded(
@@ -482,7 +495,11 @@ class _MaterialsPageState extends State<MaterialsPage> {
                   label: const Text('طباعة'),
                 ),
               ),
-              const SizedBox(width: 8),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _shareWhatsApp,

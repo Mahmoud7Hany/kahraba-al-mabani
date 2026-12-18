@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../core/model3d_engine.dart';
+import '../../app/ui.dart';
 
 /// جزء واحد في النموذج (مستطيل نسبي داخل لوحة النموذج).
 class ModelPart {
@@ -246,7 +247,7 @@ class ModelsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('نماذج 3D')),
+      appBar: const BrandAppBar(showBack: true, title: 'نماذج 3D'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[

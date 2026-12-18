@@ -5,6 +5,8 @@
 // الاتفاق والسعر من قسم المحاسبة يدخلوا في الخطة تلقائياً.
 import 'dart:convert';
 
+import 'calculator.dart';
+
 /// أنواع الشغلانات في «بدء شغل جديد».
 class JobTypeInfo {
   const JobTypeInfo({
@@ -270,12 +272,16 @@ class JobPlan {
   /// نص السعر للعرض: «X جنيه» أو «غير محدد».
   String get totalPriceText => totalPrice == null
       ? 'غير محدد'
-      : '${totalPrice!.toStringAsFixed(0)} جنيه';
+      : '${groupDigits(totalPrice!)} جنيه';
 
   /// نص المتبقي للعرض: «X جنيه» أو «غير محدد».
   String get remainingText => remaining == null
       ? 'غير محدد'
-      : '${remaining!.toStringAsFixed(0)} جنيه';
+      : '${groupDigits(remaining!)} جنيه';
+
+  /// نسبة الإتمام للعرض — تقريب واحد في مكان واحد (round)،
+  /// عشان كل الشاشات تكتب نفس الرقم.
+  int get percent => (progress * 100).round();
 
   /// نسبة إتمام المراحل.
   double get progress {

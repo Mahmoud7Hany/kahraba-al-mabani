@@ -12,6 +12,7 @@ import 'accounts_common.dart';
 import 'client_detail_page.dart';
 import 'payment_sheet.dart';
 import 'reports_page.dart';
+import '../../app/ui.dart';
 
 /// نوتة العملاء.
 class AccountsPage extends StatefulWidget {
@@ -136,8 +137,7 @@ class _AccountsPageState extends State<AccountsPage> {
       materials: state.materialsLists,
     );
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('نوتة العملاء'),
+      appBar: BrandAppBar(showBack: true, title: 'نوتة العملاء',
         actions: <Widget>[
           IconButton(
             icon: const Icon(Icons.archive),
@@ -160,8 +160,7 @@ class _AccountsPageState extends State<AccountsPage> {
               ),
             ),
           ),
-        ],
-      ),
+        ],),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           await showNewClientDialog(context, state);
@@ -385,7 +384,7 @@ class _TrashPageState extends State<TrashPage> {
     final state = widget.state;
     final entries = state.accountTrash;
     return Scaffold(
-      appBar: AppBar(title: const Text('أرشيف المحذوفات')),
+      appBar: const BrandAppBar(showBack: true, title: 'أرشيف المحذوفات'),
       body: entries.isEmpty
           ? const Center(
               child: Text('الأرشيف فارغ — لا عناصر محذوفة'),

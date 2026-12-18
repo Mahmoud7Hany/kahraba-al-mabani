@@ -1,7 +1,7 @@
 // navigation_theme_test.dart — اختبارات المرحلة 1 (v1.2.0)
 // 1) الثيم فاتح/غامق مكتمل ومتباين في كل عنصر.
-// 2) الشريط السفلي الجديد: 5 تبويبات (الرئيسية، الموسوعة، الحاسب،
-//    الأدوات، المراجع) + الإعدادات بزر ترس — بلا تبويب إعدادات.
+// 2) الشريط السفلي الجديد: 5 تبويبات (الرئيسية، الموسوعة، الشغل،
+//    الحاسبات، المراجع) + الإعدادات بزر ترس — بلا تبويب إعدادات.
 // ملاحظة: كل فحوصات التنقل في اختبار widget واحد، لأن تحميل الـ assets
 // في بيئة FakeAsync لا يستقر عبر اختبارات widget متتالية في نفس الملف
 // (قيد في flutter_test وليس في التطبيق — تحققنا منه بتشخيص منفصل).
@@ -20,7 +20,7 @@ void main() {
       expect(light.scaffoldBackgroundColor, const Color(0xFFF7F9FC));
       expect(dark.scaffoldBackgroundColor, const Color(0xFF121212));
       expect(light.cardTheme.color, Colors.white);
-      expect(dark.cardTheme.color, const Color(0xFF1E1E1E));
+      expect(dark.cardTheme.color, const Color(0xFF161B22)); // نظام تصميم 18/12/2026
       expect(light.dialogTheme.backgroundColor, Colors.white);
       expect(dark.dialogTheme.backgroundColor, const Color(0xFF1E1E1E));
       expect(light.inputDecorationTheme.fillColor, Colors.white);
@@ -86,8 +86,8 @@ void main() {
       // التبويبات الخمسة موجودة، ولا يوجد تبويب إعدادات.
       expect(find.text('الرئيسية'), findsWidgets);
       expect(find.text('الموسوعة'), findsOneWidget);
-      expect(find.text('الحاسب'), findsOneWidget);
-      expect(find.text('الأدوات'), findsOneWidget);
+      expect(find.text('الشغل'), findsOneWidget);
+      expect(find.text('الحاسبات'), findsOneWidget);
       expect(find.text('المراجع'), findsOneWidget);
       expect(
         find.descendant(
@@ -98,17 +98,24 @@ void main() {
       );
       expect(find.byIcon(Icons.settings), findsOneWidget);
 
-      // تبويب الحاسب يفتح رئيسية الحسابات، وكارت «ابدأ بسرعة»
-      // يفتح حاسبة النقط.
-      await tester.tap(find.text('الحاسب'));
+      // تعديل 18/12/2026 (تنظيم القوائم): تبويب «الشغل» (كان «الحاسب»)
+      // يفتح رئيسية المحاسبة بقوائمها، وتبويب «الحاسبات» مستقل بجانبه.
+      await tester.tap(find.text('الشغل'));
       await tester.pumpAndSettle();
       expect(find.text('المتبقي عند العملاء'), findsOneWidget);
-      expect(find.text('ابدأ بسرعة'), findsOneWidget);
-      await tester.tap(find.text('حاسبة النقط والتكلفة'));
+      expect(find.text('قوائم'), findsOneWidget);
+      expect(find.text('شغل ومشاريع'), findsOneWidget);
+
+      // تبويب الحاسبات: مجموعات بعنوان وعدد.
+      await tester.tap(find.text('الحاسبات'));
       await tester.pumpAndSettle();
-      expect(find.text('حاسبة النقط (المصنعية)'), findsOneWidget);
-      expect(find.text('تكلفة الشغل الكاملة'), findsOneWidget);
-      await tester.pageBack();
+      expect(find.text('حاسبات الشغل'), findsOneWidget);
+      expect(find.text('حاسب الغرف'), findsOneWidget);
+      await tester.tap(find.text('مقايسة سريعة'));
+      await tester.pumpAndSettle();
+      expect(find.text('احسب'), findsOneWidget);
+      // الشريط العلوي في التطبيق زرار رجوع مخصص (مش BackButton عادي).
+      await tester.tap(find.byIcon(Icons.arrow_forward_ios).first);
       await tester.pumpAndSettle();
 
       // تبويب المراجع يفتح أرقام الطوارئ.

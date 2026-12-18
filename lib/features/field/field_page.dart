@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/field_kit.dart';
+import '../../app/ui.dart';
 
 /// صفحة عدة الشغل والسلامة والأعطال.
 class FieldPage extends StatelessWidget {
@@ -18,7 +19,7 @@ class FieldPage extends StatelessWidget {
     final safety = state.checklistState('safety-prejob', safetyChecklist.length);
     final safetyDone = safety.where((e) => e).length;
     return Scaffold(
-      appBar: AppBar(title: const Text('عدة وسلامة وأعطال')),
+      appBar: const BrandAppBar(showBack: true, title: 'عدة وسلامة وأعطال'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[

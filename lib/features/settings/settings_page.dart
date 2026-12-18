@@ -1,3 +1,6 @@
+// تعديل 18/12/2026: تنفيذ التصميم المعتمد للإعدادات — كروت لكل
+// قسم، المظهر كثلاثة أزرار + شريط حجم الخط + مفتاح الأرقام،
+// التأريض كخيارين واضحين، والبيانات صفوف مجمّعة في كارت واحد.
 // settings_page.dart — الإعدادات
 // المظهر (تلقائي/فاتح/ليلي)، حجم الخط، شكل الأرقام، بيانات
 // الفاتورة (عنوان واسم مهني وتليفون ولوجو وعملة)، نسخة احتياطية
@@ -8,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
+import '../../app/ui.dart';
 import '../../core/app_version.dart';
 import '../../core/backup.dart';
 import '../../core/web_file.dart';
@@ -81,43 +85,74 @@ class _SettingsPageState extends State<SettingsPage> {
   /// الحقول تلقائياً — فلا تعود خانة شايفة قيمة قديمة أبداً.
   void _onStateChanged() => _syncControllersFromState();
 
-  /// بطاقة اختيار التأريض في خطط الشغل: المختارة بلون primary ونص
-  /// أبيض، والضغط يحفظ الاختيار ويحدّث البطاقات فوراً.
+  /// بطاقة اختيار التأريض في خطط الشغل: المختارة بحد أزرق وعلامة
+  /// صح، والضغط يحفظ الاختيار ويحدّث البطاقات فوراً.
   Widget _earthingOptionCard({
     required bool value,
     required String title,
     required String desc,
+    required IconData icon,
+    required TileTone tone,
   }) {
     final selected = widget.state.withEarthing == value;
-    final onPrimary = Theme.of(context).colorScheme.onPrimary;
-    return Card(
-      color: selected ? AppColors.primary : null,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () {
-          widget.state.setWithEarthing(value);
-          setState(() {});
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                title,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: selected ? onPrimary : null,
+    final dark = Ui.isDark(context);
+    return AppCard(
+      onTap: () {
+        widget.state.setWithEarthing(value);
+        setState(() {});
+      },
+      border: selected
+          ? Border.all(color: AppColors.primary, width: 1.6)
+          : Border.all(color: Ui.line(context)),
+      child: Row(
+        children: <Widget>[
+          IconTile(icon: icon, tone: tone, size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: dark ? Colors.white : const Color(0xFF0B1524),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                desc,
-                style: TextStyle(color: selected ? onPrimary : null),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  desc,
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11.5,
+                    height: 1.5,
+                    color: Ui.muted(context),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 10),
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: selected ? AppColors.primary : Colors.transparent,
+              border: Border.all(
+                color: selected
+                    ? AppColors.primary
+                    : (dark ? const Color(0xFF3A4553) : const Color(0xFFCBD5E1)),
+                width: 1.6,
+              ),
+            ),
+            child: selected
+                ? const Icon(Icons.check, size: 15, color: Colors.white)
+                : null,
+          ),
+        ],
       ),
     );
   }
@@ -387,6 +422,73 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() {});
   }
 
+  /// صف داخل كارت مجمّع (البيانات): أيقونة + عنوان + وصف + سهم.
+  Widget _dataRow({
+    required IconData icon,
+    required TileTone tone,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    bool divider = true,
+    bool danger = false,
+  }) {
+    return Column(
+      children: <Widget>[
+        if (divider) Divider(height: 1, color: Ui.line(context)),
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: <Widget>[
+                IconTile(icon: icon, tone: tone, size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      // IgnorePointer حول النص: النقر على نص عربي داخل
+                      // صف قابل للنقر قد يبتلعه عطل hit-test محرك الويب.
+                      IgnorePointer(
+                        child: Text(
+                          title,
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: danger
+                                ? AppColors.dangerText(context)
+                                : (Ui.isDark(context)
+                                    ? Colors.white
+                                    : const Color(0xFF0B1524)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      IgnorePointer(
+                        child: Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 11.5,
+                            height: 1.5,
+                            color: Ui.muted(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TrailingChevron(size: 14, color: Ui.muted(context)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
@@ -399,59 +501,100 @@ class _SettingsPageState extends State<SettingsPage> {
         logoImage = null;
       }
     }
+    const themeLabels = <String>['تلقائي', 'فاتح', 'ليلي'];
+    const themeValues = <String>['auto', 'light', 'dark'];
+    final themeIndex =
+        themeValues.indexOf(state.themePreference).clamp(0, 2);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 96),
       children: <Widget>[
-        const Text('المظهر',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: const <ButtonSegment<String>>[
-            ButtonSegment<String>(
-              value: 'auto',
-              icon: Icon(Icons.brightness_auto),
-              label: Text('تلقائي'),
-            ),
-            ButtonSegment<String>(
-              value: 'light',
-              icon: Icon(Icons.light_mode),
-              label: Text('فاتح'),
-            ),
-            ButtonSegment<String>(
-              value: 'dark',
-              icon: Icon(Icons.dark_mode),
-              label: Text('ليلي'),
-            ),
-          ],
-          selected: <String>{state.themePreference},
-          onSelectionChanged: (selection) =>
-              state.setThemePreference(selection.first),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'التلقائي يتبع وضع النظام. وزر القمر/الشمس في الشريط العلوي يبدّل بين الفاتح والليلي بسرعة.',
-        ),
-        ListTile(
-          title: const Text('حجم الخط'),
-          subtitle: Slider(
-            value: state.fontScale,
-            min: 0.85,
-            max: 1.4,
-            divisions: 11,
-            label: '${(state.fontScale * 100).toInt()}%',
-            onChanged: state.setFontScale,
+        const SectionHeading(title: 'المظهر'),
+        const SizedBox(height: 10),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              PillTabs(
+                labels: themeLabels,
+                index: themeIndex,
+                onChanged: (i) => state.setThemePreference(themeValues[i]),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'التلقائي يتبع وضع النظام. وزر القمر/الشمس في الشريط العلوي يبدّل بين الفاتح والليلي بسرعة.',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 11.5,
+                  height: 1.5,
+                  color: Ui.muted(context),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      'حجم الخط',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Ui.isDark(context)
+                            ? Colors.white
+                            : const Color(0xFF0B1524),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${(state.fontScale * 100).toInt()}%',
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+              Slider(
+                value: state.fontScale,
+                min: 0.85,
+                max: 1.4,
+                divisions: 11,
+                label: '${(state.fontScale * 100).toInt()}%',
+                onChanged: state.setFontScale,
+              ),
+              Divider(height: 1, color: Ui.line(context)),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'أرقام عربية هندية (١٢٣)',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: Ui.isDark(context)
+                        ? Colors.white
+                        : const Color(0xFF0B1524),
+                  ),
+                ),
+                subtitle: Text(
+                  'الافتراضي: أرقام لاتينية (123)',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11.5,
+                    color: Ui.muted(context),
+                  ),
+                ),
+                value: state.arabicDigits,
+                onChanged: state.setArabicDigits,
+              ),
+            ],
           ),
         ),
-        SwitchListTile(
-          title: const Text('أرقام عربية هندية (١٢٣)'),
-          subtitle: const Text('الافتراضي: أرقام لاتينية (123)'),
-          value: state.arabicDigits,
-          onChanged: state.setArabicDigits,
-        ),
-        const Divider(),
-        const Text('التأريض في خطط الشغل',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
+        const SizedBox(height: 20),
+        const SectionHeading(title: 'التأريض في خطط الشغل'),
+        const SizedBox(height: 10),
         // اختيار التأريض: يحدد هل خطط التأسيس والخامات والحاسبات
         // والقوائم تشمل التأريض أم لا (الـ RCD حماية إضافية فقط
         // وليس بديلاً عن الأرضي في كل الأحوال).
@@ -459,91 +602,97 @@ class _SettingsPageState extends State<SettingsPage> {
           value: true,
           title: 'بتوصيل أرضي',
           desc: 'المعيار الآمن — تأريض لكل الدوائر',
+          icon: Icons.bolt,
+          tone: TileTone.blue,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         _earthingOptionCard(
           value: false,
           title: 'من غير أرضي',
           desc:
               'الخطة والخامات من غير تأريض — الـ RCD حماية إضافية فقط وليس بديلاً عن الأرضي',
+          icon: Icons.power_off,
+          tone: TileTone.amber,
         ),
-        const Divider(),
-        const Text('البيانات',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        ListTile(
-          leading: const Icon(Icons.backup),
-          // IgnorePointer حول النص: النقر على نص عربي داخل صف قابل
-          // للنقر قد يبتلعه عطل hit-test محرك الويب (مثل زر «التالي»)،
-          // فالنص لا يستقبل الضغطة والصف نفسه يستقبلها عبر InkWell.
-          title: const IgnorePointer(
-              child: Text('حفظ نسخة احتياطية كاملة')),
-          subtitle: IgnorePointer(
-            child: Text(
-              'ينزّل ملفاً واحداً فيه كل شيء — العملاء والفواتير '
-              'والحاسب والإعدادات والتقدم'
-              '${state.accountsBackupAt == null ? '' : ' — آخر نسخة: ${state.accountsBackupAt!.substring(0, 10)}'}',
-            ),
-          ),
-          onTap: _exportFullBackup,
-        ),
-        ListTile(
-          leading: const Icon(Icons.restore),
-          title: const IgnorePointer(child: Text('استعادة من ملف')),
-          subtitle: const IgnorePointer(
-            child: Text(
-                'يرجّع كل شيء من ملف نسخة احتياطية — يستبدل البيانات '
-                'الحالية بعد تأكيدك، والملف الغلط لا يغيّر شيئاً'),
-          ),
-          onTap: _importFullBackup,
-        ),
-        ListTile(
-          leading: const Icon(Icons.backup_outlined),
-          title: const IgnorePointer(
-              child: Text('نسخ احتياطي (تصدير التقدم)')),
-          subtitle: const IgnorePointer(
-              child: Text('ينسخ التقدم والعلامات كـ JSON')),
-          onTap: () {
-            final data = jsonEncode(<String, dynamic>{
-              'completed': state.completedChapters.toList(),
-              'bookmarks': state.bookmarks.toList(),
-            });
-            Clipboard.setData(ClipboardData(text: data));
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('تم نسخ النسخة الاحتياطية')),
-            );
-          },
-        ),
-        ListTile(
-          leading: const Icon(Icons.delete_forever, color: Colors.red),
-          title: const IgnorePointer(child: Text('مسح التقدم')),
-          onTap: () async {
-            final confirmed = await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('مسح التقدم؟'),
-                content: const Text(
-                    'سيتم مسح كل الفصول المكتملة والعلامات والملاحظات ودرجات الاختبارات.'),
-                actions: <Widget>[
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text('إلغاء'),
-                  ),
-                  ElevatedButton(
-                    onPressed: () => Navigator.of(context).pop(true),
-                    child: const Text('مسح'),
-                  ),
-                ],
+        const SizedBox(height: 20),
+        const SectionHeading(title: 'البيانات'),
+        const SizedBox(height: 10),
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          child: Column(
+            children: <Widget>[
+              _dataRow(
+                icon: Icons.backup,
+                tone: TileTone.blue,
+                title: 'حفظ نسخة احتياطية كاملة',
+                subtitle:
+                    'ينزّل ملفاً واحداً فيه كل شيء — العملاء والفواتير '
+                    'والحاسب والإعدادات والتقدم'
+                    '${state.accountsBackupAt == null ? '' : ' — آخر نسخة: ${state.accountsBackupAt!.substring(0, 10)}'}',
+                divider: false,
+                onTap: _exportFullBackup,
               ),
-            );
-            if (confirmed == true) {
-              await state.clearProgress();
-            }
-          },
+              _dataRow(
+                icon: Icons.restore,
+                tone: TileTone.blue,
+                title: 'استعادة من ملف',
+                subtitle:
+                    'يرجّع كل شيء من ملف نسخة احتياطية — يستبدل البيانات '
+                    'الحالية بعد تأكيدك، والملف الغلط لا يغيّر شيئاً',
+                onTap: _importFullBackup,
+              ),
+              _dataRow(
+                icon: Icons.backup_outlined,
+                tone: TileTone.blue,
+                title: 'نسخ احتياطي (تصدير التقدم)',
+                subtitle: 'ينسخ التقدم والعلامات كـ JSON',
+                onTap: () {
+                  final data = jsonEncode(<String, dynamic>{
+                    'completed': state.completedChapters.toList(),
+                    'bookmarks': state.bookmarks.toList(),
+                  });
+                  Clipboard.setData(ClipboardData(text: data));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('تم نسخ النسخة الاحتياطية')),
+                  );
+                },
+              ),
+              _dataRow(
+                icon: Icons.delete_forever,
+                tone: TileTone.red,
+                title: 'مسح التقدم',
+                subtitle: 'يمسح الفصول المكتملة والعلامات والملاحظات والدرجات',
+                danger: true,
+                onTap: () async {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('مسح التقدم؟'),
+                      content: const Text(
+                          'سيتم مسح كل الفصول المكتملة والعلامات والملاحظات ودرجات الاختبارات.'),
+                      actions: <Widget>[
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text('إلغاء'),
+                        ),
+                        ElevatedButton(
+                          onPressed: () => Navigator.of(context).pop(true),
+                          child: const Text('مسح'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed == true) {
+                    await state.clearProgress();
+                  }
+                },
+              ),
+            ],
+          ),
         ),
-        const Divider(),
-        const Text('بيانات الفاتورة',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
+        const SizedBox(height: 20),
+        const SectionHeading(title: 'بيانات الفاتورة'),
+        const SizedBox(height: 10),
         TextField(
           controller: _invoiceTitleController,
           decoration: const InputDecoration(
@@ -585,126 +734,183 @@ class _SettingsPageState extends State<SettingsPage> {
               state.saveInvoiceSettings(currencySymbol: value.trim()),
         ),
         const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Text('لوجو الفاتورة',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                if (logoImage != null)
-                  Center(
-                    child: Image.memory(
-                      logoImage,
-                      width: 96,
-                      height: 96,
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'لوجو الفاتورة',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                  color: Ui.isDark(context)
+                      ? Colors.white
+                      : const Color(0xFF0B1524),
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (logoImage != null)
+                Center(
+                  child: Image.memory(
+                    logoImage,
+                    width: 96,
+                    height: 96,
+                  ),
+                ),
+              if (logoImage != null) const SizedBox(height: 8),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickLogo,
+                      icon: const Icon(Icons.upload),
+                      label: Text(
+                          logoImage == null ? 'رفع لوجو خاص' : 'تغيير اللوجو'),
                     ),
                   ),
-                if (logoImage != null) const SizedBox(height: 8),
-                Row(
-                  children: <Widget>[
+                  if (logoImage != null) ...<Widget>[
+                    const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: _pickLogo,
-                        icon: const Icon(Icons.upload),
-                        label: Text(
-                            logoImage == null ? 'رفع لوجو خاص' : 'تغيير اللوجو'),
+                        onPressed: () {
+                          state.saveInvoiceSettings(clearLogo: true);
+                          setState(() {});
+                        },
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('حذف اللوجو'),
                       ),
                     ),
-                    if (logoImage != null) ...<Widget>[
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            state.saveInvoiceSettings(clearLogo: true);
-                            setState(() {});
-                          },
-                          icon: const Icon(Icons.delete_outline),
-                          label: const Text('حذف اللوجو'),
-                        ),
+                  ],
+                ],
+              ),
+              SwitchListTile(
+                title: const Text('إظهار اللوجو أعلى الفاتورة'),
+                value: state.showLogoOnInvoice,
+                contentPadding: EdgeInsets.zero,
+                onChanged: (value) =>
+                    state.saveInvoiceSettings(showLogoOnInvoice: value),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const SectionHeading(title: 'التحديثات'),
+        const SizedBox(height: 10),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'الإصدار الحالي: $appVersion+$appBuildNumber',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                  color: Ui.isDark(context)
+                      ? Colors.white
+                      : const Color(0xFF0B1524),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _checkingUpdate ? null : _checkUpdate,
+                  icon: const Icon(Icons.system_update),
+                  label: Text(_checkingUpdate ? 'جارٍ الفحص…' : 'فحص التحديثات'),
+                ),
+              ),
+              if (_updateStatus.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(
+                  _updateStatus,
+                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12.5),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text(
+                'ملاحظة: التطبيق يعمل كصفحة ويب (PWA) والنسخة الحية واحدة للجميع؛ '
+                'لا يوجد رجوع لإصدار سابق من داخل التطبيق.',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 11.5,
+                  height: 1.5,
+                  color: Ui.muted(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const SectionHeading(title: 'عن التطبيق'),
+        const SizedBox(height: 10),
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          child: Column(
+            children: <Widget>[
+              _dataRow(
+                icon: Icons.info_outline,
+                tone: TileTone.blue,
+                title: 'كهرباء المباني: من الصفر للاحتراف',
+                subtitle:
+                    'الإصدار $appVersion+$appBuildNumber • موسوعة تعليمية تعمل دون إنترنت',
+                divider: false,
+                onTap: () {},
+              ),
+              _dataRow(
+                icon: Icons.person_outline,
+                tone: TileTone.blue,
+                title: 'صاحب التطبيق: محمود',
+                subtitle: 'موسوعة الكهرباء للمباني',
+                onTap: () {},
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        AppCard(
+          color: AppColors.warningBg(context),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Icon(Icons.warning, color: Colors.orange),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Text(
+                      'إخلاء مسؤولية',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
                       ),
-                    ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'التطبيق تعليمي، والتنفيذ الفعلي مسؤولية الفني والمهندس، '
+                      'وأعمال الكهرباء خطر على الحياة. كل نتيجة حاسبة استرشادية، '
+                      'وكل سعر بتاريخه ومكتوب عليه "استرشادي".',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 11.5,
+                        height: 1.6,
+                        color: Ui.muted(context),
+                      ),
+                    ),
                   ],
                 ),
-                SwitchListTile(
-                  title: const Text('إظهار اللوجو أعلى الفاتورة'),
-                  value: state.showLogoOnInvoice,
-                  contentPadding: EdgeInsets.zero,
-                  onChanged: (value) => state.saveInvoiceSettings(
-                      showLogoOnInvoice: value),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const Divider(),
-        const Text('التحديثات',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Text(
-                  'الإصدار الحالي: $appVersion+$appBuildNumber',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _checkingUpdate ? null : _checkUpdate,
-                    icon: const Icon(Icons.system_update),
-                    label: Text(_checkingUpdate
-                        ? 'جارٍ الفحص…'
-                        : 'فحص التحديثات'),
-                  ),
-                ),
-                if (_updateStatus.isNotEmpty) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Text(_updateStatus),
-                ],
-                const SizedBox(height: 8),
-                const Text(
-                  'ملاحظة: التطبيق يعمل كصفحة ويب (PWA) والنسخة الحية واحدة للجميع؛ '
-                  'لا يوجد رجوع لإصدار سابق من داخل التطبيق.',
-                  style: TextStyle(fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const Divider(),
-        const Text('عن التطبيق',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const ListTile(
-          leading: Icon(Icons.info),
-          title: Text('كهرباء المباني: من الصفر للاحتراف'),
-          subtitle: Text(
-              'الإصدار $appVersion+$appBuildNumber • موسوعة تعليمية تعمل دون إنترنت'),
-        ),
-        const ListTile(
-          leading: Icon(Icons.person),
-          title: Text('صاحب التطبيق: محمود'),
-        ),
-        Card(
-          color: AppColors.warningBg(context),
-          child: const ListTile(
-            leading: Icon(Icons.warning, color: Colors.orange),
-            title: Text('إخلاء مسؤولية'),
-            subtitle: Text(
-              'التطبيق تعليمي، والتنفيذ الفعلي مسؤولية الفني والمهندس، وأعمال الكهرباء خطر على الحياة. كل نتيجة حاسبة استرشادية، وكل سعر بتاريخه ومكتوب عليه "استرشادي".',
-            ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
         const Center(
           child: Text(
             '© محمود — كهرباء المباني',
-            style: TextStyle(fontSize: 12),
+            style: TextStyle(fontFamily: 'Cairo', fontSize: 12),
           ),
         ),
       ],

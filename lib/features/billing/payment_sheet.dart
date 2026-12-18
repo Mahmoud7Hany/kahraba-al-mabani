@@ -1,3 +1,5 @@
+// تعديل 18/12/2026 (إصلاح عيب): ليبل «على أي شغلانة؟» بقى فوق القائمة
+// المنسدلة بدل ما يطفو على حدّها ويتقاطع معه في RTL.
 // payment_sheet.dart — تسجيل دفعة (قائمة سفلية) + عميل جديد.
 // تسجيل الدفعة: اختيار العميل مع بحث، ثم المبلغ والتاريخ
 // وطريقة الدفع وملاحظة. عميل جديد: اسم وتليفون وعنوان وملاحظات.
@@ -176,10 +178,18 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                // تعديل 18/12/2026 (إصلاح عيب): الليبل فوق القائمة بدل
+                // ما يطفو على حدّها ويتقاطع معه في RTL.
+                const Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: 4),
+                    child: Text('على أي شغلانة؟'),
+                  ),
+                ),
                 DropdownButtonFormField<String?>(
                   value: _jobId,
                   decoration: const InputDecoration(
-                    labelText: 'على أي شغلانة؟',
                     border: OutlineInputBorder(),
                   ),
                   items: <DropdownMenuItem<String?>>[

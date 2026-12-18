@@ -89,6 +89,10 @@ class AppState extends ChangeNotifier {
   bool _showLogoOnInvoice = true;
   String? _invoiceLogoBase64;
 
+  // --- تلميحات المصطلحات اللي اتقفلت (تظهر أول مرة بس) ---
+  // تعديل 18/12/2026: تعريف «نقطة/مصنعية/كشف خامات/من مشروعي» أول مرة.
+  final Set<String> _seenHints = <String>{};
+
   // --- نتائج التدريب (أفضل نتيجة لكل تمرين) ---
   final Map<String, double> _trainingScores = <String, double>{};
 
@@ -143,6 +147,7 @@ class AppState extends ChangeNotifier {
     'checklists',
     'notes',
     'quizScores',
+    'seenHints',
   ];
 
   /// مفاتيح تعذّر تحميلها (قيم تالفة) فأُعيدت لقيمها الافتراضية.
@@ -159,6 +164,16 @@ class AppState extends ChangeNotifier {
   void dismissLoadIssues() {
     if (_loadIssues.isEmpty) return;
     _loadIssues.clear();
+    notifyListeners();
+  }
+
+  /// هل تلميح المصطلح ده اتقفل قبل كده؟
+  bool hintSeen(String id) => _seenHints.contains(id);
+
+  /// يقفل تلميح المصطلح ويفضل مقفول بعد إعادة الفتح.
+  void markHintSeen(String id) {
+    if (!_seenHints.add(id)) return;
+    _save();
     notifyListeners();
   }
 
@@ -293,6 +308,7 @@ class AppState extends ChangeNotifier {
     _arabicDigits = false;
     _onboardingDone = false;
     _completedChapters.clear();
+    _seenHints.clear();
     _bookmarks.clear();
     _checklists.clear();
     _notes.clear();
@@ -349,6 +365,7 @@ class AppState extends ChangeNotifier {
     }
     _arabicDigits = prefs.getBool('arabicDigits') ?? false;
     _onboardingDone = prefs.getBool('onboardingDone') ?? false;
+    _seenHints.addAll(_safeStringList(prefs, 'seenHints'));
     _completedChapters.addAll(_safeStringList(prefs, 'completed'));
     _bookmarks.addAll(_safeStringList(prefs, 'bookmarks'));
     _lastReadChapter = prefs.getString('lastRead');
@@ -498,6 +515,7 @@ class AppState extends ChangeNotifier {
     await prefs.setDouble('fontScale', _fontScale);
     await prefs.setBool('arabicDigits', _arabicDigits);
     await prefs.setBool('onboardingDone', _onboardingDone);
+    await prefs.setStringList('seenHints', _seenHints.toList());
     await prefs.setStringList('completed', _completedChapters.toList());
     await prefs.setStringList('bookmarks', _bookmarks.toList());
     if (_lastReadChapter != null) {
@@ -665,6 +683,61 @@ class AppState extends ChangeNotifier {
   }
 
   String noteFor(String id) => _notes[id] ?? '';
+
+  // ---- ملاحظاتي (ملاحظات حرة) ----
+  // تعديل 18/12/2026 (تنظيم القوائم): «ملاحظاتي» كانت بتبقى فاضية على
+  // طول لأن مفيش صفحة ملاحظات أصلًا. الملاحظات الحرة بتتخزن في نفس
+  // الخريطة الموجودة (المفتاح بيبدأ بـ free:) — نفس التخزين ونفس صيغة
+  // النسخة الاحتياطية بالظبط، مفيش أي تغيير في الشكل.
+  static const String _freeNotePrefix = 'free:';
+
+  /// الملاحظات الحرة مرتبة من الأحدث للأقدم: (المفتاح، النص).
+  List<MapEntry<String, String>> get freeNotes {
+    final list = _notes.entries
+        .where((e) => e.key.startsWith(_freeNotePrefix))
+        .toList();
+    list.sort((a, b) => b.key.compareTo(a.key));
+    return List<MapEntry<String, String>>.unmodifiable(list);
+  }
+
+  /// ملاحظات الفصول (مفتاحها معرّف الفصل) — تظهر في «مكتبتي».
+  List<MapEntry<String, String>> get chapterNotes {
+    final list = _notes.entries
+        .where((e) =>
+            !e.key.startsWith(_freeNotePrefix) && e.value.trim().isNotEmpty)
+        .toList();
+    list.sort((a, b) => a.key.compareTo(b.key));
+    return List<MapEntry<String, String>>.unmodifiable(list);
+  }
+
+  /// إضافة ملاحظة حرة جديدة (المفتاح فيه الوقت عشان الترتيب).
+  void addFreeNote(String text) {
+    final clean = text.trim();
+    if (clean.isEmpty) return;
+    final key =
+        '$_freeNotePrefix${DateTime.now().microsecondsSinceEpoch}';
+    _notes[key] = clean;
+    _save();
+    notifyListeners();
+  }
+
+  void updateFreeNote(String key, String text) {
+    if (!_notes.containsKey(key)) return;
+    final clean = text.trim();
+    if (clean.isEmpty) {
+      _notes.remove(key);
+    } else {
+      _notes[key] = clean;
+    }
+    _save();
+    notifyListeners();
+  }
+
+  void deleteFreeNote(String key) {
+    _notes.remove(key);
+    _save();
+    notifyListeners();
+  }
 
   void saveNote(String id, String text) {
     _notes[id] = text;

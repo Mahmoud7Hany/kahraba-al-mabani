@@ -308,10 +308,29 @@ List<InvoiceLine> invoiceLines(
 
 /// تنسيق مبلغ بالعملة (أرقام صحيحة بلا كسور، وإلا كسران).
 /// الرمز افتراضياً «ج.م»، ويُمرَّر رمز العملة من الإعدادات.
-String formatMoney(double value, {String symbol = 'ج.م'}) {
-  final v = toSafeMoney(value);
+/// فواصل الآلاف في الأرقام: 22750 -> 22,750 و 22750.5 -> 22,750.50.
+/// تعديل 18/12/2026 (تنظيم القوائم): الأرقام الكبيرة كانت بتتقري غلط
+/// (22750) — الفاصلة بتفرّق بين الآلاف والآحاد. دالة نقية بتستخدمها
+/// تنسيق الفلوس ونصوص الفواتير، فالتغيير بيظهر في كل مكان مرة واحدة.
+String groupDigits(num value) {
+  final v = toSafeMoney(value.toDouble());
   final whole = v.truncateToDouble() == v;
-  return '${whole ? v.toStringAsFixed(0) : v.toStringAsFixed(2)} $symbol';
+  final raw = whole ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+  final negative = raw.startsWith('-');
+  final body = negative ? raw.substring(1) : raw;
+  final dot = body.indexOf('.');
+  final intPart = dot == -1 ? body : body.substring(0, dot);
+  final fraction = dot == -1 ? '' : body.substring(dot);
+  final out = StringBuffer();
+  for (var i = 0; i < intPart.length; i++) {
+    if (i > 0 && (intPart.length - i) % 3 == 0) out.write(',');
+    out.write(intPart[i]);
+  }
+  return '${negative ? '-' : ''}$out$fraction';
+}
+
+String formatMoney(double value, {String symbol = 'ج.م'}) {
+  return '${groupDigits(value)} $symbol';
 }
 
 /// تنسيق تاريخ ISO (yyyy-MM-dd) إلى dd/mm/yyyy.

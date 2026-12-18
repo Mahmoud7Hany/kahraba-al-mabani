@@ -1,3 +1,6 @@
+// تعديل 18/12/2026 (إصلاح عيب): مسار معالج الفاتورة بقى مقفول من
+// غير طريق مسدود — التحقق من العميل محلول من القائمة، وإنشاء الفاتورة
+// بيوضّح السبب بدل ما يرجع بصمت.
 // invoice_wizard_page.dart — معالج فاتورة جديدة في 3 خطوات:
 // 1 العميل، 2 البنود أو الغرف، 3 الحساب.
 // تبديل فوق بين «بالنقاط» و«بنود منفصلة»، وشريط إجمالي ثابت
@@ -12,6 +15,7 @@ import '../../core/calculator.dart';
 import 'invoices_page.dart';
 import 'payment_sheet.dart';
 import 'room_calculator_page.dart';
+import '../../app/ui.dart';
 
 /// معالج فاتورة جديدة. [initialKind] إما 'points' أو 'items'.
 class InvoiceWizardPage extends StatefulWidget {
@@ -107,7 +111,16 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
         : state.accountClients
             .where((c) => c.id == _clientId)
             .firstOrNull;
-    if (client == null) return;
+    if (client == null) {
+      // تعديل 18/12/2026 (إصلاح عيب): كان بيرجع بصمت — الزر مبيعملش
+      // أي حاجة ولا رسالة، فالمسار يبان مقفول. بقى بيقول السبب.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('اختار عميلاً أولاً أو أضف عميلاً جديداً')),
+      );
+      return;
+    }
     final agreed =
         double.tryParse(_agreedController.text) ?? _linesTotal;
     final desc = _jobDescController.text.trim().isEmpty
@@ -151,7 +164,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
     _syncAgreedDefault();
     final state = widget.state;
     return Scaffold(
-      appBar: AppBar(title: const Text('فاتورة جديدة')),
+      appBar: const BrandAppBar(showBack: true, title: 'فاتورة جديدة'),
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -169,9 +182,14 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
               // تحت عند أزرار التالي/رجوع).
               IgnorePointer(
                 child: Text(
-                  _kind == 'points'
-                      ? 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} • الغرف: $_roomsCount • النقاط: $_pointsCount'
-                      : 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} • البنود: ${_itemLines.length}',
+                  // تعديل 18/12/2026 (إصلاح عيب): خطوة ١ مكانت
+                  // بتعرض إجمالي ولا بنود قبل ما تختار حاجة — كانت
+                  // بتقرا من حاسب الغرف فتظهر أرقام مالهاش معنى هنا.
+                  _step == 0
+                      ? 'اختار العميل، وبعدها الإجمالي هيظهر هنا'
+                      : _kind == 'points'
+                          ? 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} • الغرف: $_roomsCount • النقاط: $_pointsCount'
+                          : 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} • البنود: ${_itemLines.length}',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),
@@ -194,7 +212,17 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                     child: ElevatedButton(
                       onPressed: _step < 2
                           ? () {
-                              if (_step == 0 && _clientId == null) {
+                              // تعديل 18/12/2026 (إصلاح عيب): التحقق بقى
+                              // على العميل المحلول من القائمة مش على المعرّف
+                              // وحده — لو المعرّف قديم/العميل اتحذف بنعتبره
+                              // غير مختار ونوضّح، فمفيش «العميل مختار والزر
+                              // بيقول اختار عميل».
+                              final selected = _clientId == null
+                                  ? null
+                                  : widget.state.accountClients
+                                      .where((c) => c.id == _clientId)
+                                      .firstOrNull;
+                              if (_step == 0 && selected == null) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                       content: Text(
@@ -463,7 +491,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => Scaffold(
-                    appBar: AppBar(title: const Text('حاسب الغرف')),
+                    appBar: const BrandAppBar(showBack: true, title: 'حاسب الغرف'),
                     body: RoomCalculatorPage(state: state),
                   ),
                 ),

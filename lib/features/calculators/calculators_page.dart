@@ -9,6 +9,29 @@ import '../../core/calculators.dart';
 import '../../core/founding.dart';
 import '../../core/laws.dart';
 import '../laws/laws_page.dart';
+import '../billing/billing_page.dart';
+import '../billing/room_calculator_page.dart';
+import '../../app/ui.dart';
+
+/// أيقونة لكل حاسبة — تعديل 18/12/2026 (إصلاح عيب): كل الـ15 كانوا
+/// بنفس أيقونة الحاسبة فمفيش أي تمييز بينهم في الشبكة.
+const Map<String, IconData> _calcIcons = <String, IconData>{
+  'ohm': Icons.bolt,
+  'load': Icons.power,
+  'wire': Icons.cable,
+  'vdrop': Icons.show_chart,
+  'breaker': Icons.toggle_on,
+  'rcd': Icons.shield,
+  'conduit': Icons.plumbing,
+  'lighting': Icons.lightbulb,
+  'ups': Icons.battery_charging_full,
+  'solar': Icons.wb_sunny,
+  'generator': Icons.electrical_services,
+  'earthing': Icons.vertical_align_bottom,
+  'pf': Icons.insights,
+  'boq': Icons.table_chart,
+  'units': Icons.swap_horiz,
+};
 
 /// صفحة شبكة الحاسبات مع بحث وتصنيف.
 class CalculatorsPage extends StatefulWidget {
@@ -22,159 +45,397 @@ class CalculatorsPage extends StatefulWidget {
 class _CalculatorsPageState extends State<CalculatorsPage> {
   String _query = '';
   String _category = 'الكل';
+  final TextEditingController _searchCtrl = TextEditingController();
 
-  List<String> get _categories {
-    final cats = <String>{'الكل'};
-    for (final c in allCalculators) {
-      cats.add(c.category);
-    }
-    return cats.toList();
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  // تعديل 18/12/2026 (تنظيم القوائم): التصنيفات بقت 6 مجموعات بعنوان
+  // وعدد، وحاسبات الشغل (غرف / مقايسة / مصنعية) بقت أول مجموعة فوق
+  // بدل ما تكون متفرقة بين «الحاسب» و«الأدوات».
+  static const List<String> _chips = <String>[
+    'الكل',
+    'تحميل وحماية',
+    'أسلاك',
+    'إنارة',
+    'احتياطية',
+    'تأريض',
+  ];
+
+  List<CalculatorDef> _defsIn(String category) => allCalculators
+      .where((c) => c.category == category && c.id != 'boq')
+      .toList();
+
+  bool _match(CalculatorDef c) {
+    if (_query.isEmpty) return true;
+    return c.title.contains(_query) || c.desc.contains(_query);
+  }
+
+  void _push(Widget page) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
+  }
+
+  void _openCalc(CalculatorDef def) {
+    _push(CalculatorScreen(def: def, state: widget.state));
+  }
+
+  void _openRoomCalculator() {
+    _push(Scaffold(
+      appBar: const BrandAppBar(showBack: true, title: 'حاسب الغرف'),
+      body: RoomCalculatorPage(state: widget.state),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
-    final filtered = allCalculators.where((c) {
-      if (_category != 'الكل' && c.category != _category) return false;
-      if (_query.isNotEmpty &&
-          !c.title.contains(_query) &&
-          !c.desc.contains(_query)) {
-        return false;
-      }
-      return true;
-    }).toList();
-    return Column(
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: TextField(
-            decoration: const InputDecoration(
-              hintText: 'ابحث في الحاسبات...',
-              prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
-            ),
-            onChanged: (value) => setState(() => _query = value),
-          ),
+    final boq = allCalculators.where((c) => c.id == 'boq').firstOrNull;
+
+    final groups = <(String, String, List<CalculatorDef>)>[
+      ('تحميل وحماية', 'تحميل وحماية', _defsIn('تحميل وحماية')),
+      ('أسلاك', 'أسلاك', _defsIn('أسلاك')),
+      ('إنارة', 'إنارة', _defsIn('إنارة')),
+      ('أنظمة احتياطية', 'احتياطية', _defsIn('أنظمة احتياطية')),
+      (
+        'تأريض وتكاليف',
+        'تأريض',
+        <CalculatorDef>[..._defsIn('تأريض'), ..._defsIn('تكاليف')],
+      ),
+    ];
+
+    final showWork = _category == 'الكل';
+    // صفوف حاسبات الشغل بتتفلتر بالبحث برضه، والمجموعة بتختفي لو مفيش
+    // نتيجة — بدل ما تفضل ظاهرة مع رسالة «مفيش نتائج» تحتها.
+    final workRows = <(IconData, String, String, VoidCallback)>[
+      (
+        Icons.home_work,
+        'حاسب الغرف',
+        'غرف ونقاط وأسعار — يطلع فاتورة',
+        _openRoomCalculator,
+      ),
+      if (boq != null)
+        (
+          Icons.table_chart,
+          'مقايسة سريعة',
+          'كميات وتكلفة تقديرية للمشروع',
+          () => _openCalc(boq),
         ),
+      (
+        Icons.handyman,
+        'حاسبة المصنعية',
+        'تكلفة الشغل والاتفاق مع الزبون',
+        () => _push(BillingPage(state: widget.state)),
+      ),
+    ].where((r) => _query.isEmpty || r.$2.contains(_query) || r.$3.contains(_query)).toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      children: <Widget>[
+        SearchBox(
+          controller: _searchCtrl,
+          hint: 'ابحث في ${allCalculators.length} حاسبة...',
+          onChanged: (v) => setState(() => _query = v.trim()),
+        ),
+        const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
-            children: _categories
+            children: _chips
                 .map((cat) => Padding(
                       padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: ChoiceChip(
-                        label: Text(cat),
+                      child: FilterPill(
+                        label: cat,
                         selected: _category == cat,
-                        onSelected: (_) => setState(() => _category = cat),
+                        onTap: () => setState(() => _category = cat),
                       ),
                     ))
                 .toList(),
           ),
         ),
-        const SizedBox(height: 8),
-        // بطاقة قوانين الكهرباء بشرح بسيط (إيه/امتى/ازاي/مثال).
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Card(
-            color: AppColors.infoBg(context),
-            child: ListTile(
-              leading: const Icon(Icons.menu_book, color: AppColors.primary),
-              title: const Text(
-                'قوانين الكهرباء — شرح بسيط',
-                style: TextStyle(fontWeight: FontWeight.bold),
+        const SizedBox(height: 14),
+        // قوانين الكهرباء بشرح بسيط — مدخل واحد بدل ما تكون متفرقة.
+        AppCard(
+          color: AppColors.infoBg(context),
+          onTap: () => _push(LawsPage(state: widget.state)),
+          child: Row(
+            children: <Widget>[
+              const IconTile(
+                icon: Icons.menu_book,
+                tone: TileTone.amber,
+                size: 42,
               ),
-              subtitle: const Text(
-                'كل قانون: المعادلة، وامتى تستخدمه، وازاي، ومثال بأرقام — مع زرار يفتح الحاسبة بالقيم الجاهزة',
-              ),
-              trailing: const Icon(Icons.arrow_back_ios, size: 16),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => LawsPage(state: widget.state),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'قوانين الكهرباء بشرح بسيط',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: Ui.isDark(context)
+                            ? Colors.white
+                            : const Color(0xFF0B1524),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'المعادلة وامتى تستخدمها ومثال — وزراير تفتح الحاسبة جاهزة',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 11.5,
+                        height: 1.4,
+                        color: Ui.muted(context),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
+              const SizedBox(width: 6),
+              const TrailingChevron(size: 14),
+            ],
           ),
         ),
-        // بانر المشروع المختار: الحاسبات مظبوطة عليه.
-        if (widget.state.projectType.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Card(
-              color: AppColors.successBg(context),
-              child: ListTile(
-                leading:
-                    const Icon(Icons.home_work, color: AppColors.success),
-                title: Text(
-                  'مشروعك: ${projectTypes.firstWhere((p) => p.id == widget.state.projectType, orElse: () => projectTypes.first).title} — ${widget.state.rooms} غرف',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+        if (widget.state.projectType.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          AppCard(
+            color: AppColors.successBg(context),
+            child: Row(
+              children: <Widget>[
+                const IconTile(
+                  icon: Icons.home_work,
+                  tone: TileTone.green,
+                  size: 38,
                 ),
-                subtitle: const Text(
-                  'حاسبة المقايسة (BOQ) تقترح عدد نقط مشروعك تلقائياً',
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'مشروعك: ${projectTypes.firstWhere((p) => p.id == widget.state.projectType, orElse: () => projectTypes.first).title} — ${widget.state.rooms} غرف. المقايسة بتقترح نقط مشروعك تلقائياً.',
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 12,
+                      height: 1.45,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Card(
+        ],
+        const SizedBox(height: 10),
+        // تحذير السلامة: شريط رفيع بدل كارت كبير واخد نص الشاشة.
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
             color: AppColors.warningBg(context),
-            child: const ListTile(
-              leading: Icon(Icons.warning, color: AppColors.warning),
-              title: Text(
-                'افصل التيار وتأكد بنفسك قبل أي قياس أو شغل',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: Text('اضغط "فهمت" للمتابعة — هذا التحذير يظهر عند أول فتح لأي حاسبة كهربائية'),
-            ),
+            borderRadius: BorderRadius.circular(12),
           ),
-        ),
-        Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.1,
-            ),
-            itemCount: filtered.length,
-            itemBuilder: (context, index) {
-              final calc = filtered[index];
-              return Card(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          CalculatorScreen(def: calc, state: widget.state),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        const Icon(Icons.calculate,
-                            color: AppColors.primary, size: 28),
-                        const SizedBox(height: 8),
-                        Text(
-                          calc.title,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          calc.category,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
+          child: Row(
+            children: <Widget>[
+              const Icon(Icons.warning_amber_rounded,
+                  size: 18, color: AppColors.warning),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'افصل التيار وتأكد بنفسك قبل أي قياس أو شغل',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Ui.isDark(context)
+                        ? const Color(0xFFFFD98A)
+                        : const Color(0xFF8A6100),
                   ),
                 ),
-              );
-            },
+              ),
+            ],
           ),
         ),
+        if (showWork && workRows.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 20),
+          _sectionHeader(context, 'حاسبات الشغل', workRows.length),
+          const SizedBox(height: 8),
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            child: Column(
+              children: <Widget>[
+                for (var i = 0; i < workRows.length; i++)
+                  _calcRow(
+                    context,
+                    icon: workRows[i].$1,
+                    title: workRows[i].$2,
+                    subtitle: workRows[i].$3,
+                    onTap: workRows[i].$4,
+                    divider: i != workRows.length - 1,
+                  ),
+              ],
+            ),
+          ),
+        ],
+        for (final (title, chip, defs) in groups)
+          if (_category == 'الكل' || _category == chip)
+            ...<Widget>[
+              const SizedBox(height: 20),
+              Builder(builder: (context) {
+                final visible = defs.where(_match).toList();
+                if (visible.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _sectionHeader(context, title, visible.length),
+                    const SizedBox(height: 8),
+                    AppCard(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 2),
+                      child: Column(
+                        children: <Widget>[
+                          for (var i = 0; i < visible.length; i++)
+                            _calcRow(
+                              context,
+                              icon: _calcIcons[visible[i].id] ??
+                                  Icons.calculate,
+                              title: visible[i].title,
+                              subtitle: visible[i].desc,
+                              onTap: () => _openCalc(visible[i]),
+                              divider: i != visible.length - 1,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ],
+        if (_query.isNotEmpty && !allCalculators.any(_match))
+          Padding(
+            padding: const EdgeInsets.only(top: 28),
+            child: Column(
+              children: <Widget>[
+                Icon(Icons.search_off, size: 40, color: Ui.muted(context)),
+                const SizedBox(height: 10),
+                Text(
+                  'مفيش حاسبة اسمها «$_query»',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Ui.muted(context),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: 200,
+                  child: PrimaryButton(
+                    label: 'اعرض كل الحاسبات',
+                    icon: Icons.refresh,
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      setState(() {
+                        _query = '';
+                        _category = 'الكل';
+                      });
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _sectionHeader(BuildContext context, String title, int count) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: Ui.isDark(context)
+                  ? Colors.white
+                  : const Color(0xFF0B1524),
+            ),
+          ),
+        ),
+        Text(
+          '$count حاسبة',
+          style: TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: 11.5,
+            color: Ui.muted(context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _calcRow(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    required bool divider,
+  }) {
+    return Column(
+      children: <Widget>[
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: <Widget>[
+                IconTile(icon: icon, size: 42),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: Ui.isDark(context)
+                              ? Colors.white
+                              : const Color(0xFF0B1524),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 11.5,
+                          color: Ui.muted(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const TrailingChevron(size: 14),
+              ],
+            ),
+          ),
+        ),
+        if (divider) Divider(height: 1, color: Ui.line(context)),
       ],
     );
   }
@@ -278,7 +539,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
   Widget build(BuildContext context) {
     final law = lawForCalculator(widget.def.id);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.def.title)),
+      appBar: BrandAppBar(showBack: true, title: widget.def.title),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[

@@ -7,6 +7,7 @@ import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../data/content.dart';
 import '../quiz/quiz_page.dart';
+import '../../app/ui.dart';
 
 /// صفحة قراءة فصل كامل.
 class ReaderPage extends StatefulWidget {
@@ -106,31 +107,36 @@ class _ReaderPageState extends State<ReaderPage> {
     final state = widget.state;
     final fontScale = state.fontScale;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.ref.title),
+      appBar: BrandAppBar(showBack: true, title: widget.ref.title,
+        // تعديل 18/12/2026 (إصلاح عيب): الأزرار بقت مدوّرة 40px بدل
+        // IconButton العريض، فاسم الفصل بقى يبان أكتر قبل ما يتقصّر.
         actions: <Widget>[
-          IconButton(
-            icon: Icon(
-              state.bookmarks.contains(widget.ref.id)
-                  ? Icons.bookmark
-                  : Icons.bookmark_border,
-            ),
-            tooltip: 'حفظ علامة مرجعية',
-            onPressed: () => state.toggleBookmark(widget.ref.id),
-          ),
-          IconButton(
-            icon: const Icon(Icons.note_add),
-            tooltip: 'إضافة ملاحظة',
-            onPressed: _showNoteDialog,
-          ),
-          IconButton(
-            // زر الوضع الليلي يبدّل الثيم الغامق الكامل للتطبيق كله
-            // (ويتحفظ) بدل وضع ليلي محلي كان يخفي النصوص.
-            icon: Icon(
-              state.darkMode ? Icons.light_mode : Icons.dark_mode,
-            ),
-            tooltip: 'الوضع الغامق',
-            onPressed: () => state.setDarkMode(!state.darkMode),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              AppBarRoundButton(
+                icon: state.bookmarks.contains(widget.ref.id)
+                    ? Icons.bookmark
+                    : Icons.bookmark_border,
+                tooltip: 'حفظ علامة مرجعية',
+                onPressed: () => state.toggleBookmark(widget.ref.id),
+              ),
+              const SizedBox(width: 6),
+              AppBarRoundButton(
+                icon: Icons.note_add,
+                tooltip: 'إضافة ملاحظة',
+                onPressed: _showNoteDialog,
+              ),
+              const SizedBox(width: 6),
+              // زر الوضع الليلي يبدّل الثيم الغامق الكامل للتطبيق كله
+              // (ويتحفظ) بدل وضع ليلي محلي كان يخفي النصوص.
+              AppBarRoundButton(
+                icon: state.darkMode ? Icons.light_mode : Icons.dark_mode,
+                tooltip: 'الوضع الغامق',
+                onPressed: () => state.setDarkMode(!state.darkMode),
+              ),
+              const SizedBox(width: 6),
+            ],
           ),
         ],
         bottom: PreferredSize(
@@ -141,8 +147,7 @@ class _ReaderPageState extends State<ReaderPage> {
             backgroundColor: Colors.transparent,
             minHeight: 4,
           ),
-        ),
-      ),
+        ),),
       // خلفية ونصوص القارئ من الثيم (فاتح/غامق) — لا لون أسود ثابت.
       body: SafeArea(
         top: false,
@@ -209,20 +214,40 @@ class _ReaderPageState extends State<ReaderPage> {
                         ),
                       ),
                       const SizedBox(width: 8),
+                      // تعديل 18/12/2026 (إصلاح عيب): الزرار بيفضل مسجّل
+                      // بعد الإنهاء (علامة صح + «تم إنهاء الفصل») بدل ما
+                      // يرجع لحالته الأولى، وقائمة المجلد بتحدّث فوراً.
                       Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            state.markChapterCompleted(widget.ref.id);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content:
-                                    Text('تم تسجيل الفصل كمكتمل'),
+                        child: state.completedChapters
+                                .contains(widget.ref.id)
+                            ? OutlinedButton.icon(
+                                onPressed: null,
+                                style: OutlinedButton.styleFrom(
+                                  side: BorderSide(
+                                    color: AppColors.success
+                                        .withOpacity(0.6),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.check_circle,
+                                    color: AppColors.success),
+                                label: const Text('تم إنهاء الفصل'),
+                              )
+                            : OutlinedButton.icon(
+                                onPressed: () {
+                                  state.markChapterCompleted(
+                                      widget.ref.id);
+                                  setState(() {});
+                                  ScaffoldMessenger.of(context)
+                                      .showSnackBar(
+                                    const SnackBar(
+                                      content:
+                                          Text('تم تسجيل الفصل كمكتمل'),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.check_circle),
+                                label: const Text('أنهيت الفصل'),
                               ),
-                            );
-                          },
-                          icon: const Icon(Icons.check_circle),
-                          label: const Text('أنهيت الفصل'),
-                        ),
                       ),
                     ],
                   ),
@@ -235,6 +260,9 @@ class _ReaderPageState extends State<ReaderPage> {
                   ),
                   const SizedBox(height: 16),
                   // تكبير وتصغير الخط
+                  // تعديل 18/12/2026 (إصلاح عيب): مسافة أمان تحت الصف
+                  // عشان ما يلزقش في آخر الشاشة أو تحت شريط الجيستشر.
+                  SizedBox(height: 8 + MediaQuery.of(context).padding.bottom),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
@@ -445,6 +473,28 @@ class _ReaderPageState extends State<ReaderPage> {
                   backgroundColor: AppColors.adaptive(context,
                       Colors.grey.shade300, const Color(0xFF3A3A3A)),
                 ),
+                // تعديل 18/12/2026 (إصلاح عيب): لما الفصل يتسجّل مكتمل،
+                // الكارت بيقولها صراحةً بدل ما يفضل شكل القائمة زي ما هو.
+                if (widget.state.completedChapters
+                    .contains(widget.ref.id)) ...<Widget>[
+                  const SizedBox(height: 8),
+                  const Row(
+                    children: <Widget>[
+                      Icon(Icons.check_circle,
+                          size: 16, color: AppColors.success),
+                      SizedBox(width: 6),
+                      Text(
+                        'الفصل مسجّل كمكتمل',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.success,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 8),
                 ...items.asMap().entries.map((entry) {
                   final index = entry.key;
@@ -500,25 +550,44 @@ class _PrevNextRow extends StatelessWidget {
     final prev = index > 0 ? siblings[index - 1] : null;
     final next =
         index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : null;
+    // تعديل 18/12/2026 (إصلاح عيب): الكلمة («السابق»/«التالي») بقت في
+    // سطر لوحدها كاملة، واسم الفصل تحتها بحجم أصغر بيتقصّر بأناقة —
+    // قبل كده كان النص كله في سطر واحد فالاتنين بيتقطعوا.
+    Widget button(String label, ChapterRef ref) {
+      return OutlinedButton(
+        onPressed: () => onOpen(ref),
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              label,
+              style: const TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              ref.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontFamily: 'Cairo', fontSize: 11),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Row(
       children: <Widget>[
-        if (next != null)
-          Expanded(
-            child: OutlinedButton(
-              onPressed: () => onOpen(next),
-              child: Text('التالي: ${next.title}',
-                  overflow: TextOverflow.ellipsis),
-            ),
-          ),
+        if (next != null) Expanded(child: button('التالي', next)),
         if (prev != null) ...<Widget>[
           const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton(
-              onPressed: () => onOpen(prev),
-              child: Text('السابق: ${prev.title}',
-                  overflow: TextOverflow.ellipsis),
-            ),
-          ),
+          Expanded(child: button('السابق', prev)),
         ],
       ],
     );

@@ -10,6 +10,7 @@ import '../../core/billing.dart';
 import '../../core/founding.dart';
 import '../../core/projects.dart';
 import '../billing/billing_page.dart';
+import '../../app/ui.dart';
 
 /// صفحة معالج التأسيس.
 class FoundingPage extends StatefulWidget {
@@ -116,7 +117,7 @@ class _FoundingPageState extends State<FoundingPage> {
   Widget build(BuildContext context) {
     final doneCount = _stepsDone.where((e) => e).length;
     return Scaffold(
-      appBar: AppBar(title: const Text('معالج التأسيس')),
+      appBar: const BrandAppBar(showBack: true, title: 'معالج التأسيس'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[

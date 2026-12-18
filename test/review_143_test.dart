@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kahraba_al_mabani/app/app_state.dart';
 import 'package:kahraba_al_mabani/app/theme.dart';
 import 'package:kahraba_al_mabani/core/calculators.dart';
+import 'package:kahraba_al_mabani/core/laws.dart';
 import 'package:kahraba_al_mabani/core/jobs.dart';
 import 'package:kahraba_al_mabani/features/calculators/calculators_page.dart';
 import 'package:kahraba_al_mabani/features/founding/founding_page.dart';
@@ -19,9 +20,6 @@ import 'package:kahraba_al_mabani/features/projects/projects_page.dart';
 import 'package:kahraba_al_mabani/features/search/search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// بداية/نهاية عزل ثنائي الاتجاه (LRI ‏U+2066 / PDI ‏U+2069).
-const String _lri = '\u2066';
-const String _pdi = '\u2069';
 
 Future<AppState> _freshState() async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -62,41 +60,32 @@ Future<void> _pumpHome(
 }
 
 void main() {
-  group('البند 1 و2 — المعادلات المعزولة', () {
-    test('وصف أوم: صيغة القوانين نفسها، معزولة LTR بالكامل', () {
-      final ohm =
-          allCalculators.firstWhere((c) => c.id == 'ohm');
-      expect(
-        ohm.desc,
-        '${_lri}V = I × R  •  P = V × I  •  P = I² × R$_pdi',
-      );
-      // بلا «و» عربية بين المعادلات (هي اللي كانت بتبان «g»).
-      expect(ohm.desc.contains(' ، و '), false);
+  // تعديل 18/12/2026: محمود طلب إن أوصاف الحاسبات تبقى كلام مفهوم للي
+  // خبرته صفر — الصيغ الرياضية مكانها شاشة الحاسبة وصفحة القوانين،
+  // والوصف بقى جملة عربية. الاختبارات دي بتحرس السلوك الجديد.
+  group('البند 1 و2 — أوصاف الحاسبات كلام مفهوم', () {
+    test('وصف أوم جملة عربية بلا معادلة', () {
+      final ohm = allCalculators.firstWhere((c) => c.id == 'ohm');
+      expect(ohm.desc, 'بيحسب الفولت والقدرة من التيار والمقاومة');
+      expect(ohm.desc.contains('•'), false);
     });
 
-    test('وصف القاطع: المعادلة معزولة وتُقرأ «Ib ≤ In ≤ Iz» حرفياً', () {
-      final breaker =
-          allCalculators.firstWhere((c) => c.id == 'breaker');
-      expect(breaker.desc.contains('${_lri}Ib ≤ In ≤ Iz$_pdi'), true);
-      expect(breaker.desc.contains('Ib ≤ In ≤ Iz'), true);
+    test('أوصاف الحاسبات كلها بلا معادلات لاتينية أو حروف عزل', () {
+      for (final c in allCalculators) {
+        expect(c.desc.contains('\u2066'), false, reason: c.id);
+        expect(c.desc.contains('\u2069'), false, reason: c.id);
+        expect(c.desc.contains('•'), false, reason: c.id);
+        expect(c.desc.contains('×'), false, reason: c.id);
+      }
     });
 
-    test('باقي الأوصاف اللاتينية معزولة بنفس النمط', () {
-      final byId = <String, CalculatorDef>{
-        for (final c in allCalculators) c.id: c,
-      };
-      expect(
-        byId['vdrop']!.desc,
-        '${_lri}VD = (2 × L × I × ρ) / A$_pdi '
-        'لفاز واحد و $_lri(√3 × L × I × ρ) / A$_pdi لثلاثة فاز',
-      );
-      expect(byId['generator']!.desc.startsWith('${_lri}kVA$_pdi '), true);
-      expect(byId['pf']!.desc,
-          '${_lri}kVAr = P × (tan φ1 − tan φ2)$_pdi');
-      expect(byId['units']!.desc.contains('${_lri}AWG$_pdi'), true);
+    test('الصيغة نفسها فضلت في صفحة القوانين', () {
+      final law = lawForCalculator('ohm');
+      expect(law, isNotNull);
+      expect(law!.equation.contains('V = I × R'), true);
     });
 
-    testWidgets('شاشة أوم تعرض الوصف بالترتيب الصحيح حرفياً',
+    testWidgets('شاشة أوم: الوصف عربي والقانون لسه معروض',
         (tester) async {
       final ohm = allCalculators.firstWhere((c) => c.id == 'ohm');
       await tester.pumpWidget(
@@ -106,27 +95,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final text = tester.widget<Text>(find.text(ohm.desc));
-      expect(
-        text.data,
-        contains('V = I × R  •  P = V × I  •  P = I² × R'),
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('شاشة القاطع تعرض «Ib ≤ In ≤ Iz» بالترتيب الصحيح',
-        (tester) async {
-      final breaker =
-          allCalculators.firstWhere((c) => c.id == 'breaker');
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: buildTheme(dark: false),
-          home: CalculatorScreen(def: breaker),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final text = tester.widget<Text>(find.text(breaker.desc));
-      expect(text.data, contains('Ib ≤ In ≤ Iz'));
+      expect(find.text(ohm.desc), findsOneWidget);
+      expect(find.text('القانون باختصار'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -253,8 +223,8 @@ void main() {
         downPayment: 1000,
       );
       expect(job.remaining, 2000);
-      expect(job.totalPriceText, '3000 جنيه');
-      expect(job.remainingText, '2000 جنيه');
+      expect(job.totalPriceText, '3,000 جنيه');
+      expect(job.remainingText, '2,000 جنيه');
       final restored = jobsFromJson(jobsToJson(<JobPlan>[job]));
       expect(restored.first.totalPrice, 3000);
       expect(restored.first.remaining, 2000);

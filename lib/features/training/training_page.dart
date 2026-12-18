@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/training.dart';
+import '../../app/ui.dart';
 
 /// صفحة قائمة التدريب.
 class TrainingPage extends StatelessWidget {
@@ -18,7 +19,7 @@ class TrainingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('التدريب التفاعلي')),
+      appBar: const BrandAppBar(showBack: true, title: 'التدريب التفاعلي'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[
@@ -49,7 +50,7 @@ class TrainingPage extends StatelessWidget {
                   '${ex.desc}\n${best == null ? 'لم تُحل بعد' : 'أفضل نتيجة: ${best.toStringAsFixed(0)}%'}',
                 ),
                 isThreeLine: true,
-                trailing: const Icon(Icons.arrow_back_ios, size: 16),
+                trailing: const TrailingChevron(size: 16),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => WireExerciseScreen(
@@ -74,7 +75,7 @@ class TrainingPage extends StatelessWidget {
               subtitle: Text(
                 '${trainingQuiz.length} أسئلة — ${state.trainingScore('quiz') == null ? 'لم تُحل بعد' : 'أفضل نتيجة: ${state.trainingScore('quiz')!.toStringAsFixed(0)}%'}',
               ),
-              trailing: const Icon(Icons.arrow_back_ios, size: 16),
+              trailing: const TrailingChevron(size: 16),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => TrainingQuizScreen(state: state),
@@ -471,7 +472,7 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
       }
     }
     return Scaffold(
-      appBar: AppBar(title: Text(widget.exercise.title)),
+      appBar: BrandAppBar(showBack: true, title: widget.exercise.title),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[
@@ -960,7 +961,7 @@ class _TrainingQuizScreenState extends State<TrainingQuizScreen> {
   Widget build(BuildContext context) {
     if (_done) {
       return Scaffold(
-        appBar: AppBar(title: const Text('النتيجة')),
+        appBar: const BrandAppBar(showBack: true, title: 'النتيجة'),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -1001,9 +1002,7 @@ class _TrainingQuizScreenState extends State<TrainingQuizScreen> {
     }
     final q = trainingQuiz[_index];
     return Scaffold(
-      appBar: AppBar(
-        title: Text('سؤال ${_index + 1} من ${trainingQuiz.length}'),
-      ),
+      appBar: BrandAppBar(showBack: true, title: 'سؤال ${_index + 1} من ${trainingQuiz.length}',),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[

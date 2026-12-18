@@ -3,6 +3,7 @@
 // كل مخطط معرّف كبيانات (صناديق + أسلاك) ويرسمه رسّام واحد موحد.
 import 'package:flutter/material.dart';
 import '../../app/theme.dart';
+import '../../app/ui.dart';
 
 /// ألوان الأسلاك المصرية المستخدمة في كل المخططات.
 class WireColors {
@@ -311,7 +312,7 @@ class DiagramsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      appBar: AppBar(title: const Text('رسوم توضيحية')),
+      appBar: const BrandAppBar(showBack: true, title: 'رسوم توضيحية'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[

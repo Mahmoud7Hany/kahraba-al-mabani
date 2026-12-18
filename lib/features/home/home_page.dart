@@ -1,17 +1,19 @@
-// home_page.dart — الرئيسية (Dashboard)
-// كارت المشروع المختار، إحصائيات، أقسام جديدة (تأسيس، تدريب، رسوم،
-// نماذج 3D، محاسبة، بدء شغل)، المسار التعليمي، حاسبة سريعة، مراجع.
-// تصليحات: الأيقونة مرسومة بلا خلفية (لا مربع)، والإحصائيات باتجاه
-// LTR عشان «0 / 42» ما تتعكسش، و padding سفلي عشان آخر بطاقة
-// ما تتقصش عند شريط التنقل.
+// home_page.dart — الرئيسية (تنظيم القوائم 18/12/2026)
+// كانت الرئيسية بتعمل شغل شاشة تنقّل تانية: كارت ترحيب + 9 كروت «أدوات
+// الشغل» + 8 مجلدات الموسوعة + حاسبة أوم سريعة + كروت مراجع = أكتر من
+// 20 عنصر، ونفس البنود موجودة في التبويبات. دلوقتي الرئيسية لوحة:
+// مشروعك، 3 أزرار للشغل اليومي، كمّل من حيث وقفت، تقدمك، شغلك،
+// واختصارات الميدان. كل بلوك له وظيفة واحدة، ومفيش كارت بيفتح تبويب
+// تاني بالتكرار — الأقسام مكانها التبويبات.
 import 'package:flutter/material.dart';
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
-import '../../core/brand.dart';
-import '../../core/calculators.dart';
+import '../../app/ui.dart';
 import '../../core/founding.dart';
+import '../../core/jobs.dart';
 import '../../data/content.dart';
-import '../calculators/calculators_page.dart';
+import '../billing/invoice_wizard_page.dart';
+import '../billing/payment_sheet.dart';
 import '../diagrams/diagrams_page.dart';
 import '../field/field_page.dart';
 import '../founding/founding_page.dart';
@@ -19,9 +21,7 @@ import '../jobs/jobs_page.dart';
 import '../laws/laws_page.dart';
 import '../models/models_page.dart';
 import '../projects/projects_page.dart';
-import '../training/training_page.dart';
 
-/// الصفحة الرئيسية للتطبيق.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -60,19 +60,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// الحاسبات التقنية (15 حاسبة) تُفتح كصفحة مستقلة من تبويب الأدوات،
-  /// لأن تبويب «الحاسب» في الشريط السفلي هو قسم المحاسبة.
-  void _pushCalculators() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('الحاسبات')),
-          body: CalculatorsPage(state: widget.state),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
@@ -88,519 +75,654 @@ class _HomePageState extends State<HomePage> {
             (p) => p.id == state.projectType,
             orElse: () => projectTypes.first,
           );
+    final activeJobs = state.jobs.take(3).toList();
+
     return ListView(
-      // padding سفلي كبير عشان آخر بطاقة ما تتقصش عند شريط التنقل.
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: <Widget>[
-        // تنبيه لو بعض البيانات المحفوظة كانت تالفة وأُصلحت تلقائياً
-        // عند التحميل (بدل شاشة بيضاء) — يختفي بزر «فهمت».
-        if (state.hadLoadIssues)
-          Card(
+        if (state.hadLoadIssues) ...<Widget>[
+          AppCard(
             color: AppColors.warningBg(context),
-            child: ListTile(
-              leading: const Icon(Icons.warning_amber, color: Colors.orange),
-              title: const Text(
-                'بعض البيانات المحفوظة كانت تالفة وتمت استعادتها '
-                'للقيم الافتراضية.',
-              ),
-              subtitle: Text('القيم المتأثرة: ${state.loadIssues.join('، ')}'),
-              trailing: TextButton(
-                onPressed: state.dismissLoadIssues,
-                child: const Text('فهمت'),
-              ),
-            ),
-          ),
-        if (state.hadLoadIssues) const SizedBox(height: 12),
-        // ترحيب + اسم التطبيق (شعار مرسوم بلا خلفية مربعة)
-        Row(
-          children: <Widget>[
-            Container(
-              width: 56,
-              height: 56,
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-              padding: const EdgeInsets.all(8),
-              child: const BoltIcon(size: 40),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'كهرباء المباني',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primaryText(context),
-                        ),
-                  ),
-                  Text(
-                    'من الصفر للاحتراف — موسوعة تعليمية',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        // كارت المشروع المختار في معالج التأسيس
-        Card(
-          color: AppColors.infoBg(context),
-          child: ListTile(
-            leading: const Icon(Icons.home_work, color: AppColors.primary),
-            title: Text(
-              project == null
-                  ? 'مشروعك: لم تختر بعد'
-                  : 'مشروعك: ${project.title} — ${state.rooms} غرف${state.floors > 1 ? ' • ${state.floors} أدوار' : ''}',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            subtitle: Text(
-              project == null
-                  ? 'اختار نوع مشروعك (شقة/بيت/فيلا/محل) عشان التطبيق يظبط الحاسبات والقوائم عليه'
-                  : 'الحاسبات والقوائم وحاسبة النقط مظبوطة على مشروعك',
-            ),
-            trailing: const Icon(Icons.arrow_back_ios, size: 16),
-            // لو مفيش مشروع مختار، الكارت يفتح معالج التأسيس مباشرة
-            // على خطوة اختيار النوع (بدل «مشاريعي» الفاضية)؛
-            // ولو فيه مشروع يفتح «مشاريعي» زي ما كان.
-            onTap: () => _push(
-              project == null
-                  ? FoundingPage(state: state)
-                  : ProjectsPage(state: state),
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        // كمل من حيث وقفت
-        if (lastId != null)
-          Card(
-            color: AppColors.primary,
-            child: ListTile(
-              leading: const Icon(Icons.play_circle_fill,
-                  color: Colors.white, size: 36),
-              title: const Text('كمّل من حيث وقفت',
-                  style: TextStyle(color: Colors.white)),
-              subtitle: FutureBuilder<String>(
-                future: ContentService.instance.chapterTitle(lastId),
-                builder: (context, snap) => Text(
-                  snap.data ?? lastId,
-                  style: const TextStyle(color: Colors.white70),
-                ),
-              ),
-              trailing: const Icon(Icons.arrow_back_ios, color: Colors.white),
-              onTap: () async {
-                final volumes = await ContentService.instance.loadVolumes();
-                for (final v in volumes) {
-                  for (final c in v.chapters) {
-                    if (c.id == lastId) {
-                      widget.onOpenChapter(c, v.id);
-                      return;
-                    }
-                  }
-                }
-              },
-            ),
-          ),
-        if (lastId != null) const SizedBox(height: 16),
-        // إحصائيات
-        Row(
-          children: <Widget>[
-            _StatCard(
-              label: 'فصول مكتملة',
-              value: '$completed / $totalChapters',
-              icon: Icons.check_circle,
-            ),
-            const SizedBox(width: 8),
-            _StatCard(
-              label: 'متوسط الاختبارات',
-              value: '${state.averageQuizScore.toStringAsFixed(0)}%',
-              icon: Icons.quiz,
-            ),
-            const SizedBox(width: 8),
-            _StatCard(
-              label: 'علامات مرجعية',
-              value: '${state.bookmarks.length}',
-              icon: Icons.bookmark,
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        // الأقسام الجديدة: تأسيس، تدريب، رسوم، نماذج، محاسبة، شغل
-        _SectionTitle(
-          title: 'أدوات الشغل',
-          onTap: () => widget.onTab(3),
-        ),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.0,
-          children: <Widget>[
-            _FeatureCard(
-              icon: Icons.foundation,
-              title: 'معالج التأسيس',
-              subtitle: 'خطوات كاملة من الصفر حسب مشروعك',
-              onTap: () => _push(FoundingPage(state: state)),
-            ),
-            _FeatureCard(
-              icon: Icons.folder_copy,
-              title: 'مشاريعي',
-              subtitle: 'مشاريعك المفتوحة — فتح وحذف وآخر تعديل',
-              onTap: () => _push(ProjectsPage(state: state)),
-            ),
-            _FeatureCard(
-              icon: Icons.play_lesson,
-              title: 'بدء شغل جديد',
-              subtitle: 'خطة مرتبة من الاتفاق للتسليم',
-              onTap: () => _push(JobsPage(state: state)),
-            ),
-            _FeatureCard(
-              icon: Icons.sports_esports,
-              title: 'التدريب التفاعلي',
-              subtitle: 'وصّل الأسلاك بنفسك خطوة بخطوة',
-              onTap: () => _push(TrainingPage(state: state)),
-            ),
-            _FeatureCard(
-              icon: Icons.account_balance_wallet,
-              title: 'محاسبة الزبون',
-              subtitle: 'حاسبة النقط وتكلفة الشغل والاتفاق',
-              onTap: () => widget.onTab(2),
-            ),
-            _FeatureCard(
-              icon: Icons.schema,
-              title: 'رسوم توضيحية',
-              subtitle: 'مخططات توصيل بألوان الأسلاك',
-              onTap: () => _push(const DiagramsPage()),
-            ),
-            _FeatureCard(
-              icon: Icons.view_in_ar,
-              title: 'نماذج 3D',
-              subtitle: 'لوحة وعلبة ومأخذ — دوّرها والمس أجزاءها',
-              onTap: () => _push(const ModelsPage()),
-            ),
-            _FeatureCard(
-              icon: Icons.menu_book,
-              title: 'قوانين الكهرباء',
-              subtitle: 'إيه وامتى وازاي — مع مثال وجرّب الحاسبة',
-              onTap: () => _push(LawsPage(state: state)),
-            ),
-            _FeatureCard(
-              icon: Icons.build_circle,
-              title: 'عدة وسلامة وأعطال',
-              subtitle: 'قائمة العدة والسلامة ودليل الأعطال',
-              onTap: () => _push(FieldPage(state: state)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        _SectionTitle(
-          title: 'المسار التعليمي',
-          onTap: () => widget.onTab(1),
-        ),
-        if (_loading)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else
-          ..._volumes.map((v) {
-            final done = v.chapters
-                .where((c) => state.completedChapters.contains(c.id))
-                .length;
-            final progress =
-                v.chapters.isEmpty ? 0.0 : done / v.chapters.length;
-            return _VolumeProgressTile(
-              volume: v,
-              progress: progress,
-              done: done,
-              onTap: () => widget.onTab(1),
-            );
-          }),
-        const SizedBox(height: 20),
-        _SectionTitle(
-          title: 'حاسبة سريعة — قانون أوم',
-          onTap: _pushCalculators,
-        ),
-        const _QuickOhmCard(),
-        const SizedBox(height: 20),
-        _SectionTitle(
-          title: 'مراجع سريعة',
-          onTap: () => widget.onTab(4),
-        ),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.emergency, color: AppColors.danger),
-            title: const Text('أرقام الطوارئ'),
-            subtitle: const Text(
-                '123 إسعاف • 121 طوارئ كهرباء • 122 شرطة • 180 حماية مدنية'),
-            trailing: const Icon(Icons.arrow_back_ios, size: 16),
-            onTap: () => widget.onTab(4),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.calculate, color: AppColors.amber),
-            title: const Text('كل الحاسبات (15 حاسبة)'),
-            trailing: const Icon(Icons.arrow_back_ios, size: 16),
-            onTap: _pushCalculators,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// كارت قسم جديد في شبكة أدوات الشغل.
-class _FeatureCard extends StatelessWidget {
-  const _FeatureCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Icon(icon, color: AppColors.primaryText(context), size: 30),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  height: 1.4,
-                ),
-                // سطرين عشان عنوان زي «عدة وسلامة وأعطال» ما يتقصّرش
-                // (كان بيتقصّر لـ «عدة وسلامة وأعط...» بسطر واحد).
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                style: Theme.of(context).textTheme.bodySmall,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-  });
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-          child: Column(
-            children: <Widget>[
-              Icon(icon, color: AppColors.primaryText(context)),
-              const SizedBox(height: 6),
-              // الأرقام باتجاه LTR عشان «0 / 42» ما تتعكسش في RTL.
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text(
-                  value,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, required this.onTap});
-  final String title;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Text(title,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold)),
-        ),
-        TextButton(onPressed: onTap, child: const Text('عرض الكل')),
-      ],
-    );
-  }
-}
-
-class _VolumeProgressTile extends StatelessWidget {
-  const _VolumeProgressTile({
-    required this.volume,
-    required this.progress,
-    required this.done,
-    required this.onTap,
-  });
-  final Volume volume;
-  final double progress;
-  final int done;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: AppColors.primary,
-          child: Text('${volume.order}',
-              style: const TextStyle(color: Colors.white)),
-        ),
-        title: Text(
-          volume.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const SizedBox(height: 6),
-            LinearProgressIndicator(
-              value: progress,
-              backgroundColor: Colors.grey.shade300,
-              color: AppColors.amber,
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(3),
-            ),
-            const SizedBox(height: 6),
-            // «0 من 7 فصول» — صيغة عربية لا تتعكس في RTL.
-            Text('$done من ${volume.chapters.length} فصول'),
-          ],
-        ),
-        onTap: onTap,
-      ),
-    );
-  }
-}
-
-/// حاسبة أوم سريعة في الرئيسية مع AnimatedSwitcher للنتيجة.
-class _QuickOhmCard extends StatefulWidget {
-  const _QuickOhmCard();
-  @override
-  State<_QuickOhmCard> createState() => _QuickOhmCardState();
-}
-
-class _QuickOhmCardState extends State<_QuickOhmCard> {
-  final _iController = TextEditingController(text: '10');
-  final _rController = TextEditingController(text: '22');
-  String _result = 'V = 220 فولت • P = 2200 واط';
-
-  @override
-  void dispose() {
-    _iController.dispose();
-    _rController.dispose();
-    super.dispose();
-  }
-
-  void _calc() {
-    final i = double.tryParse(_iController.text) ?? 0;
-    final r = double.tryParse(_rController.text) ?? 0;
-    final v = ohmVoltage(i, r);
-    final p = ohmPower(v, i);
-    setState(() {
-      _result =
-          'V = ${v.toStringAsFixed(0)} فولت • P = ${p.toStringAsFixed(0)} واط';
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
+            child: Row(
               children: <Widget>[
+                const IconTile(
+                  icon: Icons.warning_amber_rounded,
+                  tone: TileTone.amber,
+                  size: 38,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: TextField(
-                    controller: _iController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'التيار (أمبير)',
-                      border: OutlineInputBorder(),
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Text(
+                        'فيه بيانات قديمة اتصلحت',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'القيم المتأثرة: ${state.loadIssues.join('، ')}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 11.5,
+                          color: Ui.muted(context),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _rController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'المقاومة (أوم)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
+                TextButton(
+                  onPressed: state.dismissLoadIssues,
+                  child: const Text('فهمت'),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            ElevatedButton(onPressed: _calc, child: const Text('احسب')),
-            const SizedBox(height: 12),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
-              child: Text(
-                _result,
-                key: ValueKey<String>(_result),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
+          ),
+          const SizedBox(height: 12),
+        ],
+
+        // 1) مشروعك — الإعداد اللي بيظبط كل الحاسبات عليه.
+        AppCard(
+          onTap: () => _push(
+            project == null
+                ? FoundingPage(state: state)
+                : ProjectsPage(state: state),
+          ),
+          border: Border(
+            right: BorderSide(
+                color: AppColors.amber.withOpacity(0.9), width: 3),
+          ),
+          child: Row(
+            children: <Widget>[
+              const IconTile(icon: Icons.home_work, tone: TileTone.amber),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'مشروعك',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 11.5,
+                        color: Ui.muted(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      project == null
+                          ? 'لم تختر نوع المشروع بعد'
+                          : '${project.title}${state.rooms > 0 ? ' — ${state.rooms} غرف' : ''}${state.floors > 1 ? ' • ${state.floors} أدوار' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: Ui.isDark(context)
+                            ? Colors.white
+                            : const Color(0xFF0B1524),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      project == null
+                          ? 'اختار (شقة/بيت/فيلا/محل) والحاسبات تتظبط عليه'
+                          : 'الحاسبات والقوائم مظبوطة على مشروعك',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 11.5,
+                        height: 1.4,
+                        color: Ui.muted(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              const TrailingChevron(size: 14),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // 2) أهم 3 حاجات في اليوم — كل واحدة بضغطة.
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: _actionButton(
+                context,
+                label: 'فاتورة جديدة',
+                icon: Icons.receipt_long,
+                primary: true,
+                onTap: () => _push(
+                  InvoiceWizardPage(state: state, initialKind: 'points'),
                 ),
               ),
             ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _actionButton(
+                context,
+                label: 'تسجيل دفعة',
+                icon: Icons.payments,
+                onTap: () async {
+                  await showRecordPaymentSheet(context, state);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _actionButton(
+                context,
+                label: 'حاسبة',
+                icon: Icons.calculate,
+                onTap: () => widget.onTab(3),
+              ),
+            ),
           ],
+        ),
+
+        // 3) كمّل من حيث وقفت
+        if (lastId != null) ...<Widget>[
+          const SizedBox(height: 12),
+          AppCard(
+            color: Ui.isDark(context)
+                ? const Color(0xFF1B2A44)
+                : AppColors.primary,
+            onTap: () async {
+              final volumes = await ContentService.instance.loadVolumes();
+              for (final v in volumes) {
+                for (final c in v.chapters) {
+                  if (c.id == lastId) {
+                    widget.onOpenChapter(c, v.id);
+                    return;
+                  }
+                }
+              }
+            },
+            child: Row(
+              children: <Widget>[
+                const Icon(Icons.play_circle_fill,
+                    color: Colors.white, size: 32),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Text(
+                        'كمّل من حيث وقفت',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      FutureBuilder<String>(
+                        future: ContentService.instance.chapterTitle(lastId),
+                        builder: (context, snap) => Text(
+                          snap.data ?? lastId,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Cairo',
+                            color: Colors.white70,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const TrailingChevron(color: Colors.white, size: 14),
+              ],
+            ),
+          ),
+        ],
+
+        // 4) تقدمك
+        const SizedBox(height: 20),
+        SectionHeading(
+          title: 'تقدمك',
+          actionLabel: 'الموسوعة',
+          onAction: () => widget.onTab(1),
+        ),
+        const SizedBox(height: 10),
+        AppCard(
+          onTap: () => widget.onTab(1),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  const IconTile(
+                      icon: Icons.insights, tone: TileTone.blue, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _loading
+                          ? 'من الصفر للاحتراف'
+                          : '$completed من $totalChapters فصل مكتمل',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: Ui.isDark(context)
+                            ? Colors.white
+                            : const Color(0xFF0B1524),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${totalChapters == 0 ? 0 : (completed / totalChapters * 100).round()}%',
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.amber,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ThinProgress(
+                value: totalChapters == 0 ? 0 : completed / totalChapters,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: <Widget>[
+                  _miniStat(
+                    context,
+                    'متوسط الاختبارات',
+                    '${state.averageQuizScore.toStringAsFixed(0)}%',
+                  ),
+                  const SizedBox(width: 10),
+                  _miniStat(
+                    context,
+                    'المفضلة',
+                    '${state.bookmarks.length}',
+                  ),
+                  const SizedBox(width: 10),
+                  _miniStat(
+                    context,
+                    'ملاحظات',
+                    '${state.freeNotes.length + state.chapterNotes.length}',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        // 5) شغلك
+        const SizedBox(height: 20),
+        SectionHeading(
+          title: 'شغلك',
+          actionLabel: 'كل الشغل',
+          onAction: () => widget.onTab(2),
+        ),
+        const SizedBox(height: 10),
+        if (activeJobs.isEmpty)
+          AppCard(
+            onTap: () => _push(JobsPage(state: state)),
+            child: Row(
+              children: <Widget>[
+                const IconTile(
+                    icon: Icons.play_lesson, tone: TileTone.green, size: 40),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'مفيش شغل مسجّل',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: Ui.isDark(context)
+                              ? Colors.white
+                              : const Color(0xFF0B1524),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'ابدأ شغل جديد — خطة مرتبة من الاتفاق للتسليم',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 11.5,
+                          color: Ui.muted(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const TrailingChevron(size: 14),
+              ],
+            ),
+          )
+        else
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            child: Column(
+              children: <Widget>[
+                for (var i = 0; i < activeJobs.length; i++)
+                  _jobRow(context, activeJobs[i],
+                      divider: i != activeJobs.length - 1),
+              ],
+            ),
+          ),
+
+        // 6) اختصارات الميدان — اللي بيتستخدم وانت واقف على الشغل.
+        const SizedBox(height: 20),
+        const SectionHeading(title: 'اختصارات الميدان'),
+        const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: _fieldTile(
+                context,
+                icon: Icons.build_circle,
+                label: 'عدة وأعطال',
+                onTap: () => _push(FieldPage(state: state)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _fieldTile(
+                context,
+                icon: Icons.schema,
+                label: 'رسوم',
+                onTap: () => _push(const DiagramsPage()),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _fieldTile(
+                context,
+                icon: Icons.view_in_ar,
+                label: 'نماذج 3D',
+                onTap: () => _push(const ModelsPage()),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _fieldTile(
+                context,
+                icon: Icons.emergency,
+                label: 'طوارئ',
+                onTap: () => widget.onTab(4),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        AppCard(
+          onTap: () => _push(LawsPage(state: state)),
+          child: Row(
+            children: <Widget>[
+              const IconTile(
+                  icon: Icons.menu_book, tone: TileTone.amber, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'قوانين الكهرباء بشرح بسيط',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Ui.isDark(context)
+                        ? Colors.white
+                        : const Color(0xFF0B1524),
+                  ),
+                ),
+              ),
+              const TrailingChevron(size: 14),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _actionButton(
+    BuildContext context, {
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+    bool primary = false,
+  }) {
+    final dark = Ui.isDark(context);
+    final bg = primary
+        ? (dark ? const Color(0xFF2C6BE0) : AppColors.primary)
+        : Ui.surface(context);
+    final fg = primary
+        ? Colors.white
+        : (dark ? Colors.white : const Color(0xFF0B1524));
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          height: 92,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Icon(icon,
+                  size: 24,
+                  color: primary ? Colors.white : AppColors.primaryText(context)),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _miniStat(BuildContext context, String label, String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: Ui.soft(context),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 10.5,
+                color: Ui.muted(context),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: Ui.isDark(context)
+                    ? Colors.white
+                    : const Color(0xFF0B1524),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _jobRow(BuildContext context, JobPlan job,
+      {required bool divider}) {
+    final dark = Ui.isDark(context);
+    final done = job.stageDone.where((e) => e).length;
+    final total = job.stageDone.length;
+    final pct = job.percent;
+    return Column(
+      children: <Widget>[
+        InkWell(
+          onTap: () => _push(JobsPage(state: widget.state)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: <Widget>[
+                const IconTile(
+                    icon: Icons.work_outline, tone: TileTone.blue, size: 40),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              job.customerName.isEmpty
+                                  ? 'شغلانة بدون اسم'
+                                  : job.customerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: dark
+                                    ? Colors.white
+                                    : const Color(0xFF0B1524),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            job.remaining == null
+                                ? 'الحساب مش محدد'
+                                : 'متبقي ${job.remainingText}',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: job.remaining == null
+                                  ? Ui.muted(context)
+                                  : (dark
+                                      ? const Color(0xFFFFC44D)
+                                      : const Color(0xFFB07A00)),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        total == 0
+                            ? job.typeTitle
+                            : '${job.typeTitle} · خلّص $done من $total '
+                                '${total == 1 ? 'مرحلة' : 'مراحل'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 11.5,
+                          color: Ui.muted(context),
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Row(
+                        children: <Widget>[
+                          Expanded(child: ThinProgress(value: job.progress)),
+                          const SizedBox(width: 8),
+                          Text(
+                            '$pct%',
+                            style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Ui.muted(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 2),
+                const TrailingChevron(size: 13),
+              ],
+            ),
+          ),
+        ),
+        if (divider) Divider(height: 1, color: Ui.line(context)),
+      ],
+    );
+  }
+
+  Widget _fieldTile(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Ui.surface(context),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          height: 82,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Icon(icon, size: 22, color: AppColors.primaryText(context)),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: Ui.isDark(context)
+                      ? Colors.white
+                      : const Color(0xFF0B1524),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

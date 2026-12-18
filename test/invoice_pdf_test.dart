@@ -150,7 +150,7 @@ void main() {
       client: client,
     );
     expect(supplierText.contains('سلك'), true);
-    expect(supplierText.contains('1000'), true);
+    expect(supplierText.contains('1,000'), true);
     final customer = MaterialsList(
       id: 'm2',
       clientId: 'c1',
@@ -195,9 +195,9 @@ void main() {
     );
     expect(text.contains('أحمد'), true);
     expect(text.contains('تأسيس شقة'), true);
-    expect(text.contains('5000'), true);
-    expect(text.contains('2000'), true);
-    expect(text.contains('3000'), true); // المتبقي
+    expect(text.contains('5,000'), true);
+    expect(text.contains('2,000'), true);
+    expect(text.contains('3,000'), true); // المتبقي
   });
 
   test('logoBytesFromBase64: قيم فاسدة ترجع null ولا تكسر التطبيق', () {

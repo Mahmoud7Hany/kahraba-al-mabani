@@ -1,3 +1,7 @@
+// تعديل 18/12/2026: تنفيذ التصميم المعتمد — حواف 20 للبطاقات،
+// حقول بحافة 16، شريط علوي 62px، وأزرار أساسية موحّدة الحجم.
+// تعديل 18/12/2026: خط Cairo على شرائح الفلاتر وقوائم الاختيار
+// (كانت بتطلع حروف عربي مقطّعة لأن الستايل كان بيورّث Roboto).
 // theme.dart — هوية التطبيق البصرية
 // الألوان من البرومبت: أزرق عميق أساسي، كهرماني ثانوي.
 // الوضع الفاتح خلفية #F7F9FC، والوضع الغامق خلفية #121212
@@ -112,10 +116,12 @@ ThemeData buildTheme({required bool dark}) {
     textTheme: headings,
     appBarTheme: AppBarTheme(
       backgroundColor:
-          dark ? AppColors.darkSurface : AppColors.primary,
-      foregroundColor: dark ? AppColors.darkText : Colors.white,
+          dark ? const Color(0xFF0F1319) : AppColors.primary,
+      foregroundColor: Colors.white,
       elevation: 0,
+      scrolledUnderElevation: 0,
       centerTitle: false,
+      toolbarHeight: 62,
     ),
     bottomNavigationBarTheme: BottomNavigationBarThemeData(
       backgroundColor:
@@ -127,10 +133,14 @@ ThemeData buildTheme({required bool dark}) {
       elevation: 8,
     ),
     cardTheme: CardTheme(
-      elevation: 1,
-      color: dark ? AppColors.darkSurface : Colors.white,
+      elevation: dark ? 0 : 2,
+      shadowColor: const Color(0x140D47A1),
+      color: dark ? const Color(0xFF161B22) : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
+        side: dark
+            ? const BorderSide(color: Color(0xFF232A33))
+            : BorderSide.none,
       ),
     ),
     dialogTheme: DialogTheme(
@@ -146,20 +156,36 @@ ThemeData buildTheme({required bool dark}) {
     dividerColor: dark ? const Color(0xFF333333) : const Color(0xFFE0E0E0),
     inputDecorationTheme: InputDecorationTheme(
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(
+          color: dark ? const Color(0xFF232A33) : const Color(0xFFE8EDF4),
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
       ),
       filled: true,
-      fillColor: dark ? const Color(0xFF2A2A2A) : Colors.white,
+      fillColor: dark ? const Color(0xFF1B2027) : Colors.white,
     ),
     chipTheme: ChipThemeData(
       backgroundColor: dark ? const Color(0xFF2A2A2A) : const Color(0xFFEEEEEE),
       selectedColor: dark ? AppColors.amber : AppColors.primary,
+      // تعديل 18/12/2026 (إصلاح عيب): لازم fontFamily هنا — بدونها
+      // بتاخد Roboto الافتراضي اللي مفيهوش حروف عربي، فكانت شرائح
+      // الفلاتر وأنواع الغرف بتطلع حروف وأرقام مقطّعة/مشفّرة.
       labelStyle: TextStyle(
+        fontFamily: 'Cairo',
         color: dark ? AppColors.darkText : const Color(0xFF1A1A1A),
       ),
       // نص الشريحة المختارة: أبيض على الأزرق في الفاتح،
       // وأسود على الكهرماني في الغامق (أبيض على كهرماني لا يُقرأ).
       secondaryLabelStyle: TextStyle(
+        fontFamily: 'Cairo',
         color: dark ? Colors.black : Colors.white,
       ),
     ),
@@ -203,10 +229,15 @@ ThemeData buildTheme({required bool dark}) {
     sliderTheme: SliderThemeData(
       activeTrackColor: AppColors.amber,
       inactiveTrackColor:
-          dark ? const Color(0xFF424242) : const Color(0xFFBDBDBD),
+          dark ? const Color(0xFF424242) : const Color(0xFFE2E8F0),
       thumbColor: AppColors.amber,
       valueIndicatorColor: AppColors.amber,
       valueIndicatorTextStyle: const TextStyle(color: Colors.black),
+      // تعديل 18/12/2026: شريط حجم الخط في التصميم خط مصمت بدون
+      // علامات تقسيم — نخفي علامات التقسيم مع الاحتفاظ بالتثبيت.
+      tickMarkShape: SliderTickMarkShape.noTickMark,
+      trackHeight: 5,
+      overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
     ),
     listTileTheme: ListTileThemeData(
       iconColor: dark ? AppColors.primaryLight : AppColors.primary,
@@ -216,6 +247,30 @@ ThemeData buildTheme({required bool dark}) {
       style: ElevatedButton.styleFrom(
         backgroundColor: dark ? AppColors.amber : AppColors.primary,
         foregroundColor: dark ? Colors.black : Colors.white,
+        minimumSize: const Size(0, 48),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: 'Cairo',
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: dark ? const Color(0xFF2C6BE0) : AppColors.primary,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 52),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: 'Cairo',
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -247,6 +302,7 @@ ThemeData buildTheme({required bool dark}) {
     popupMenuTheme: PopupMenuThemeData(
       color: dark ? AppColors.darkSurface : Colors.white,
       textStyle: TextStyle(
+        fontFamily: 'Cairo',
         color: dark ? AppColors.darkText : const Color(0xFF1A1A1A),
       ),
     ),

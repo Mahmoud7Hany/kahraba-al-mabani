@@ -112,9 +112,21 @@ void main() {
   });
 
   test('تنسيق المبالغ برمز عملة مخصص', () {
-    expect(formatMoney(1500), '1500 ج.م');
-    expect(formatMoney(1500, symbol: 'ر.س'), '1500 ر.س');
+    expect(formatMoney(1500), '1,500 ج.م');
+    expect(formatMoney(1500, symbol: 'ر.س'), '1,500 ر.س');
     expect(formatMoney(99.5), '99.50 ج.م');
+  });
+
+  // تعديل 18/12/2026: فواصل الآلاف (اعتمدها محمود) — 22750 -> 22,750.
+  test('فواصل الآلاف في الأرقام', () {
+    expect(groupDigits(0), '0');
+    expect(groupDigits(999), '999');
+    expect(groupDigits(1000), '1,000');
+    expect(groupDigits(22750), '22,750');
+    expect(groupDigits(1234567), '1,234,567');
+    expect(groupDigits(22750.5), '22,750.50');
+    expect(groupDigits(-4500), '0'); // toSafeMoney بيقص السالب لصفر
+    expect(formatMoney(22750), '22,750 ج.م');
   });
 
   test('JSON: حفظ واسترجاع البنود والغرف', () {

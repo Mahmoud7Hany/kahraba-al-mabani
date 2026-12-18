@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../data/content.dart';
+import '../../app/ui.dart';
 
 /// صفحة اختبار: سؤال واحد في كل شاشة.
 class QuizPage extends StatefulWidget {
@@ -60,14 +61,14 @@ class _QuizPageState extends State<QuizPage> {
   Widget build(BuildContext context) {
     if (widget.questions.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: Text(widget.title)),
+        appBar: BrandAppBar(showBack: true, title: widget.title),
         body: const Center(child: Text('لا توجد أسئلة في هذا الاختبار بعد')),
       );
     }
     if (_finished) {
       final score = _correct / widget.questions.length * 100;
       return Scaffold(
-        appBar: AppBar(title: Text(widget.title)),
+        appBar: BrandAppBar(showBack: true, title: widget.title),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -105,7 +106,7 @@ class _QuizPageState extends State<QuizPage> {
     }
     final q = widget.questions[_index];
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: BrandAppBar(showBack: true, title: widget.title),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

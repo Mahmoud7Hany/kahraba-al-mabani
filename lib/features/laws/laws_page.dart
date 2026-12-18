@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../core/calculators.dart';
 import '../../core/laws.dart';
 import '../calculators/calculators_page.dart';
+import '../../app/ui.dart';
 
 /// صفحة قائمة القوانين.
 class LawsPage extends StatelessWidget {
@@ -20,7 +21,7 @@ class LawsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('قوانين الكهرباء')),
+      appBar: const BrandAppBar(showBack: true, title: 'قوانين الكهرباء'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[

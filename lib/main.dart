@@ -1,3 +1,7 @@
+// تعديل 18/12/2026: تنفيذ التصميم المعتمد — الشريط العلوي بقى
+// بشعار الصاعقة واسم التطبيق وأزرار مدوّرة شفافة في الفاتح والليلي.
+// تعديل 18/12/2026 (إصلاح عيب): الأونبوردنج كان بيقول 7 مجلدات
+// والمكتبة فيها 8 مجلدات فعلاً — اتظبط العدد.
 // main.dart — نقطة دخول التطبيق
 // Splash ثم Onboarding (3 شرائح) ثم الـ Shell بالتبويبات الخمسة.
 // التطبيق عربي RTL بالكامل، ويعمل دون إنترنت.
@@ -8,16 +12,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app/app_state.dart';
 import 'app/theme.dart';
+import 'app/ui.dart';
 import 'core/brand.dart';
 import 'data/content.dart';
-import 'features/billing/accounts_home_page.dart';
+import 'features/work/work_page.dart';
 import 'features/home/home_page.dart';
 import 'features/library/library_page.dart';
 import 'features/reader/reader_page.dart';
 import 'features/references/references_page.dart';
 import 'features/search/search_page.dart';
 import 'features/settings/settings_page.dart';
-import 'features/tools/tools_page.dart';
+import 'features/calculators/calculators_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -191,7 +196,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     (
       Icons.menu_book,
       'موسوعة كاملة',
-      '7 مجلدات في 8 أجزاء و42 فصلاً، من السلامة حتى المشروعات العملية.',
+      '8 مجلدات و42 فصلاً، من السلامة حتى المشروعات العملية.',
     ),
     (
       Icons.calculate,
@@ -299,7 +304,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 }
 
-/// الـ Shell: التبويبات الخمسة (الرئيسية، الموسوعة، الحاسب، الأدوات،
+/// الـ Shell: التبويبات الخمسة (الرئيسية، الموسوعة، الشغل، الحاسبات،
 /// المراجع). الإعدادات ليست تبويباً — تُفتح بزر الترس في الشريط العلوي.
 /// تبويب الحاسب رئيسيته قسم الحسابات (المرحلة 2): ملخصات وبدء
 /// سريع وفواتير ونوتة عملاء؛ وحاسب الغرف وحاسبة النقط يُفتحان
@@ -332,7 +337,7 @@ class _ShellState extends State<Shell> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('الإعدادات')),
+          appBar: const BrandAppBar(title: 'الإعدادات', showBack: true),
           body: SettingsPage(state: widget.state),
         ),
       ),
@@ -357,30 +362,38 @@ class _ShellState extends State<Shell> {
         onTab: (i) => setState(() => _tab = i),
       ),
       LibraryPage(state: widget.state, onOpenChapter: _openChapter),
-      // الحاسب: رئيسيته قسم الحسابات (ملخصات وفواتير وعملاء)،
-      // وحاسب الغرف وحاسبة النقط صفحتان مستقلتان تُفتحان من كروت
-      // «ابدأ بسرعة» — لا يُحذف أي منهما.
-      AccountsHomePage(state: widget.state),
-      ToolsPage(state: widget.state, onOpenChapter: _openChapter),
-      const ReferencesPage(embedded: true),
-    ];
-    const titles = <String>[
-      'الرئيسية',
-      'الموسوعة',
-      'الحاسب',
-      'الأدوات',
-      'المراجع',
+      // الشغل: كان اسمه «الحاسب» — بقى عملاء وفواتير وخامات وتقارير
+      // وشغل ومشاريع. الحاسبات الـ15 بقت تبويب مستقل بجانبه.
+      WorkPage(state: widget.state),
+      CalculatorsPage(state: widget.state),
+      ReferencesPage(embedded: true, state: widget.state),
     ];
     return Scaffold(
-      appBar: AppBar(
-        title: Text(titles[_tab]),
+      // الشريط العلوي في التصميم الجديد: صاعقة + اسم التطبيق،
+      // وأزرار البحث والوضع الليلي والإعدادات في مربعات مدوّرة.
+      appBar: BrandAppBar(
+        showBolt: true,
+        title: 'كهرباء المباني',
         actions: <Widget>[
-          IconButton(
-            icon: Icon(
-              _isEffectivelyDark(context)
-                  ? Icons.light_mode
-                  : Icons.dark_mode,
+          AppBarRoundButton(
+            icon: Icons.search,
+            tooltip: 'بحث',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: const BrandAppBar(title: 'بحث', showBack: true),
+                  body: SearchPage(
+                    state: widget.state,
+                    onOpenChapter: _openChapter,
+                  ),
+                ),
+              ),
             ),
+          ),
+          AppBarRoundButton(
+            icon: _isEffectivelyDark(context)
+                ? Icons.light_mode
+                : Icons.dark_mode,
             tooltip: _isEffectivelyDark(context)
                 ? 'الوضع الفاتح'
                 : 'الوضع الليلي',
@@ -391,23 +404,8 @@ class _ShellState extends State<Shell> {
               setState(() {});
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.search),
-            tooltip: 'بحث',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('بحث')),
-                  body: SearchPage(
-                    state: widget.state,
-                    onOpenChapter: _openChapter,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings),
+          AppBarRoundButton(
+            icon: Icons.settings,
             tooltip: 'الإعدادات',
             onPressed: _openSettings,
           ),
@@ -428,8 +426,9 @@ class _ShellState extends State<Shell> {
             BottomNavigationBarItem(
                 icon: Icon(Icons.library_books), label: 'الموسوعة'),
             BottomNavigationBarItem(
-                icon: Icon(Icons.calculate), label: 'الحاسب'),
-            BottomNavigationBarItem(icon: Icon(Icons.build), label: 'الأدوات'),
+                icon: Icon(Icons.engineering), label: 'الشغل'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.calculate), label: 'الحاسبات'),
             // menu_book بدل article: الخط المشذّب على الموقع الحي (نسخة
             // قديمة من MaterialIcons) مفيهوش glyph الـ article فالتبويب
             // كان بيظهر من غير أيقونة — وmenu_book موجود في الخط الحي

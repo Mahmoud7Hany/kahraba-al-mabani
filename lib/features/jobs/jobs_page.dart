@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/jobs.dart';
+import '../../app/ui.dart';
 
 /// صفحة قائمة الشغلانات المحفوظة + بدء شغل جديد.
 class JobsPage extends StatelessWidget {
@@ -18,7 +19,7 @@ class JobsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('شغلي')),
+      appBar: const BrandAppBar(showBack: true, title: 'شغلي'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[
@@ -59,7 +60,7 @@ class JobsPage extends StatelessWidget {
                           ? AppColors.success
                           : AppColors.primary,
                       child: Text(
-                        '${(job.progress * 100).toInt()}%',
+                        '${job.percent}%',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 12,
@@ -75,7 +76,7 @@ class JobsPage extends StatelessWidget {
                     subtitle: Text(
                       'إجمالي ${job.totalPriceText} • متبقي ${job.remainingText}',
                     ),
-                    trailing: const Icon(Icons.arrow_back_ios, size: 16),
+                    trailing: const TrailingChevron(size: 16),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) =>
@@ -98,7 +99,7 @@ class _NewJobTypePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('هتعمل إيه؟')),
+      appBar: const BrandAppBar(showBack: true, title: 'هتعمل إيه؟'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[
@@ -114,7 +115,7 @@ class _NewJobTypePage extends StatelessWidget {
                   subtitle: Text(
                     '${type.desc} • مدة تقديرية ${type.defaultDays} أيام',
                   ),
-                  trailing: const Icon(Icons.arrow_back_ios, size: 16),
+                  trailing: const TrailingChevron(size: 16),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => _NewJobFormPage(
@@ -193,7 +194,7 @@ class _NewJobFormPageState extends State<_NewJobFormPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('بيانات الشغلانة')),
+      appBar: const BrandAppBar(showBack: true, title: 'بيانات الشغلانة'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[
@@ -390,8 +391,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
   Widget build(BuildContext context) {
     final job = widget.job;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(job.typeTitle),
+      appBar: BrandAppBar(showBack: true, title: job.typeTitle,
         actions: <Widget>[
           IconButton(
             icon: const Icon(Icons.delete, color: Colors.red),
@@ -428,8 +428,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
               }
             },
           ),
-        ],
-      ),
+        ],),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[

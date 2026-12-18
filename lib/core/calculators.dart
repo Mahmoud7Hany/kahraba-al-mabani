@@ -48,9 +48,12 @@ double voltageDropSingle(double length, double current, double section) =>
 double voltageDropThree(double length, double current, double section) =>
     (math.sqrt(3) * length * current * rhoCopper) / section;
 
-/// مقاومة قضيب تأريض واحد: R = (ρ / (2πL)) × (ln(4L/d) − 1).
+/// مقاومة قضيب تأريض واحد: R = (ρ / (2πL)) × (ln(8L/d) − 1).
+/// تعديل 18/12/2026 (تصحيح خطأ حسابي): كانت ln(4L/d) — الصيغة الصح
+/// لقضيب مدفون رأسي هي ln(8L/d). مثال 3 م و16 مم بمقاومية 100:
+/// كانت 29.8 أوم وبقت 33.5 أوم.
 double earthingResistance(double rho, double length, double diameterM) =>
-    (rho / (2 * math.pi * length)) * (math.log(4 * length / diameterM) - 1);
+    (rho / (2 * math.pi * length)) * (math.log(8 * length / diameterM) - 1);
 
 /// اللومن المطلوب: (المساحة × اللوكس) / (معامل الاستفادة × معامل الصيانة).
 double lumenRequired(
@@ -118,8 +121,22 @@ const String _safetyNote =
 
 String _fmt(double v, [int digits = 2]) {
   final s = v.toStringAsFixed(digits);
-  return s.replaceAll(RegExp(r'\.?0+$'), '');
+  // تعديل 18/12/2026 (إصلاح عيب عرض): القص كان بيشيل أصفار أي رقم صحيح،
+  // فـ 450 واط كانت تظهر «45 واط» و2000 «2». بنقص الأصفار العشرية بس.
+  if (!s.contains('.')) return s;
+  return s.replaceFirst(RegExp(r'\.?0+$'), '');
 }
+
+/// منحنى القاطع الموحّد في التطبيق كله (حاسبة القاطع + صفحة القوانين).
+/// تعديل 18/12/2026 (توحيد المعلومة): قبل كده كان الإنارة B والسخان C
+/// والاستخدام العام C؛ بقى فيه قاعدة واحدة: B للمقاومي (إنارة وسخان)،
+/// C للبرايز والاستخدام العام، D للمواتير.
+String breakerCurveFor(int typeIndex) => switch (typeIndex) {
+      0 => 'B (إنارة وأحمال مقاومية)',
+      3 => 'B (سخان — حمل مقاومي)',
+      2 => 'D (موتور بتيار بدء عالي)',
+      _ => 'C (برايز واستخدام عام)',
+    };
 
 /// كل الحاسبات الـ15.
 final List<CalculatorDef> allCalculators = <CalculatorDef>[
@@ -128,12 +145,9 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     id: 'ohm',
     title: 'قانون أوم والقدرة',
     category: 'تحميل وحماية',
-    desc:
-        // معادلة لاتينية كاملة: نفس صيغة صفحة القوانين، ملفوفة بعزل
-        // ثنائي الاتجاه (LRI ‏U+2066 … PDI ‏U+2069) عشان تظهر LTR
-        // بالترتيب الصحيح حرفياً في سياق RTL — من غير العزل «و»
-        // العربية كانت بتتعكس وتبان شبه «g».
-        '\u2066V = I × R  •  P = V × I  •  P = I² × R\u2069',
+    // تعديل 18/12/2026: الوصف بقى كلام مفهوم للي خبرته صفر — الصيغة
+    // نفسها موجودة جوه شاشة الحاسبة وفي صفحة القوانين.
+    desc: 'بيحسب الفولت والقدرة من التيار والمقاومة',
     fields: const <CalcField>[
       CalcField(key: 'i', label: 'التيار', unit: 'أمبير', def: 10),
       CalcField(key: 'r', label: 'المقاومة', unit: 'أوم', def: 22),
@@ -261,13 +275,49 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
       final i = v['i']!;
       final len = v['len']!;
       final factor = v['method']! * v['temp']! * v['group']!;
-      // أصغر مقطع تياره المسموح بعد التصحيح أكبر من تيار الحمل.
-      var chosen = wireSections.length - 1;
+      // تعديل 18/12/2026 (تصحيح خطأ): المقطع لازم يحقق الشرطين مع بعض —
+      // الأمبيرية بعد التصحيح AND هبوط الجهد المسموح. قبل كده كان
+      // بيختار بالأمبيرية بس ويسيب هبوط الجهد تحذير، فمثال 16 أمبير /
+      // 30 متر كان بيطلع 2.5 مم² مع إن هبوطه 3.05% (فوق الحد).
+      int? chosen;
       for (var k = 0; k < wireSections.length; k++) {
-        if (wireAmpacity[k] * factor >= i) {
+        if (wireAmpacity[k] * factor < i) continue;
+        final vdTest = voltageDropSingle(len, i, wireSections[k]);
+        if (vdTest / 220 * 100 <= v['vd']!) {
           chosen = k;
           break;
         }
+      }
+      // التيار أكبر من أكبر مقطع في الجدول أصلاً.
+      if (wireAmpacity.last * factor < i) {
+        return CalcResult(
+          lines: <String>[
+            'المقطع مش كافي — التيار ${_fmt(i)} أمبير أكبر من تحمل أكبر مقطع في الجدول (${_fmt(wireSections.last)} مم² = ${_fmt(wireAmpacity.last * factor)} أمبير بعد التصحيح)',
+            'الحل: كابل أكبر من الجدول، أو تقسيم الحمل على أكتر من دائرة',
+          ],
+          steps: <String>[
+            'معامل التصحيح الكلي = ${_fmt(factor)}',
+            'أكبر مقطع في الجدول ${_fmt(wireSections.last)} مم² يتحمل ${_fmt(wireAmpacity.last * factor)} أمبير بعد التصحيح',
+            'تيار الحمل ${_fmt(i)} أمبير — أكبر من المتاح',
+          ],
+          warning:
+              'ممنوع تشغيل تيار أكبر من تحمل السلك. $_safetyNote',
+        );
+      }
+      if (chosen == null) {
+        // الأمبيرية متاحة لكن هبوط الجهد مش بيتحقق بأي مقطع في الجدول.
+        return CalcResult(
+          lines: <String>[
+            'المقطع مش كافي لهبوط الجهد — الطول ${_fmt(len)} متر طويل بالنسبة للتيار ${_fmt(i)} أمبير',
+            'الحل: قلّل الطول، أو استخدم كابل أكبر، أو ارفع الجهد',
+          ],
+          steps: <String>[
+            'معامل التصحيح الكلي = ${_fmt(factor)}',
+            'حتى أكبر مقطع (${_fmt(wireSections.last)} مم²) هبوطه أكبر من ${_fmt(v['vd']!)}%',
+          ],
+          warning:
+              'هبوط الجهد الزائد بيسخّن السلك ويضعّف تشغيل الأجهزة. $_safetyNote',
+        );
       }
       final section = wireSections[chosen];
       final iz = wireAmpacity[chosen] * factor;
@@ -285,7 +335,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
           'معامل التصحيح الكلي = ${_fmt(v['method']!)} × ${_fmt(v['temp']!)} × ${_fmt(v['group']!)} = ${_fmt(factor)}',
           'التيار المسموح للمقطع ${_fmt(section)} مم² = ${wireAmpacity[chosen]} × ${_fmt(factor)} = ${_fmt(iz)} أمبير',
           'VD = (2 × $len × ${_fmt(i)} × 0.0175) / ${_fmt(section)} = ${_fmt(vdVolt)} فولت',
-          'نسبة الهبوط = ${_fmt(vdVolt)} / 220 × 100 = ${_fmt(vdPct)}%',
+          'نسبة الهبوط = ${_fmt(vdVolt)} / 220 × 100 = ${_fmt(vdPct)}% — لازم أقل من ${_fmt(v['vd']!)}%',
         ],
         warning:
             'جداول الأمبيرية استرشادية من الكود. $_safetyNote',
@@ -297,10 +347,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     id: 'vdrop',
     title: 'هبوط الجهد',
     category: 'أسلاك',
-    // المعادلتان اللاتينيتان معزولتان (LRI … PDI) عشان كل واحدة
-    // تظهر بالترتيب الصحيح حرفياً وسط النص العربي.
-    desc:
-        '\u2066VD = (2 × L × I × ρ) / A\u2069 لفاز واحد و \u2066(√3 × L × I × ρ) / A\u2069 لثلاثة فاز',
+    desc: 'بيحسب الفولت اللي بتضيعه في الكابل على طول المسار',
     fields: const <CalcField>[
       CalcField(key: 'i', label: 'التيار', unit: 'أمبير', def: 16),
       CalcField(key: 'len', label: 'طول المسار', unit: 'متر', def: 30),
@@ -360,9 +407,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     id: 'breaker',
     title: 'اختيار القاطع',
     category: 'تحميل وحماية',
-    // المعادلة معزولة (LRI … PDI) عشان تظهر «Ib ≤ In ≤ Iz» حرفياً —
-    // من غير العزل بتتعكس في RTL وحرف I بيبان شبه الرقم 1 («1b»).
-    desc: 'الأمبيرية القياسية والمنحنى مع التحقق من \u2066Ib ≤ In ≤ Iz\u2069',
+    desc: 'بيختار أمبيرية القاطع المناسبة للحمل والسلك',
     fields: const <CalcField>[
       CalcField(key: 'ib', label: 'تيار الحمل Ib', unit: 'أمبير', def: 14),
       CalcField(
@@ -397,31 +442,47 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
       final idx = wireSections.indexOf(section);
       final iz = wireAmpacity[idx];
       // أصغر قاطع قياسي أكبر من أو يساوي Ib وأصغر من أو يساوي Iz.
-      var chosen = breakerRatings.last;
+      // تعديل 18/12/2026 (تصحيح خطأ): لو مفيش قاطع قياسي بين الحمل
+      // والسلك، ممنوع نعرض رقم — السلك نفسه مش كافي.
+      double? chosen;
       for (final r in breakerRatings) {
         if (r >= ib && r <= iz) {
           chosen = r;
           break;
         }
       }
-      final curve = switch (v['type']!.toInt()) {
-        0 => 'B (للإنارة والأحمال الهادئة)',
-        2 => 'D (للمواتير وتيار البدء العالي)',
-        _ => 'C (للاستخدام العام)',
-      };
-      final ok = ib <= chosen && chosen <= iz;
+      final curve = breakerCurveFor(v['type']!.toInt());
+      if (chosen == null) {
+        // مفيش قاطع قياسي يقعد بين الحمل والسلك: المشكلة في السلك نفسه.
+        return CalcResult(
+          lines: <String>[
+            'السلك مش كافي — مفيش قاطع قياسي يناسب الحمل ده على المقطع ${_fmt(section)} مم²',
+            'تحمل السلك Iz = ${_fmt(iz, 0)} أمبير وتيار الحمل Ib = ${_fmt(ib)} أمبير',
+            'الحل: زوّد مقطع السلك، أو قسّم الحمل على دائرتين',
+          ],
+          steps: <String>[
+            'تيار الحمل Ib = ${_fmt(ib)} أمبير',
+            'تحمل السلك ${_fmt(section)} مم² هو Iz = ${_fmt(iz, 0)} أمبير',
+            'شرط الاختيار: Ib ≤ In ≤ Iz — ومفيش قاطع قياسي يحقق الشرط ده',
+          ],
+          warning:
+              'ممنوع تركيب قاطع أكبر من تحمل السلك: السلك هيسخن قبل ما القاطع يفصل. $_safetyNote',
+        );
+      }
+      final in0 = chosen;
+      final ok = ib <= in0 && in0 <= iz;
       return CalcResult(
         lines: <String>[
-          'القاطع المقترح = ${_fmt(chosen, 0)} أمبير',
+          'القاطع المقترح = ${_fmt(in0, 0)} أمبير',
           'المنحنى = $curve',
           ok
-              ? 'التحقق سليم: Ib (${_fmt(ib)}) ≤ In (${_fmt(chosen, 0)}) ≤ Iz (${_fmt(iz, 0)})'
+              ? 'التحقق سليم: Ib (${_fmt(ib)}) ≤ In (${_fmt(in0, 0)}) ≤ Iz (${_fmt(iz, 0)})'
               : 'تحذير: القاطع أكبر من تحمل السلك — زوّد مقطع السلك أو قلل الحمل',
         ],
         steps: <String>[
           'تيار الحمل Ib = ${_fmt(ib)} أمبير',
           'تحمل السلك ${_fmt(section)} مم² هو Iz = ${_fmt(iz, 0)} أمبير',
-          'القاطع القياسي المناسب = ${_fmt(chosen, 0)} أمبير',
+          'القاطع القياسي المناسب = ${_fmt(in0, 0)} أمبير',
           'تيار البدء ${_fmt(v['start']!)} أمبير يؤخذ في الاعتبار عند اختيار المنحنى',
         ],
         warning: _safetyNote,
@@ -468,7 +529,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
       final place = v['place']!.toInt();
       final hasEarth = v['earth']! == 1;
       final sensitivity = place == 1 ? '100 أو 300 مللي أمبير' : '30 مللي أمبير';
-      final type = v['load']! == 1 ? 'A أو أعلى' : 'AC';
+      final type = v['load']! == 1 ? 'A (والأدق: A، ولو فيه إنفرتر راجع B)' : 'AC';
       return CalcResult(
         lines: <String>[
           'الحساسية = $sensitivity',
@@ -481,7 +542,9 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
         ],
         steps: <String>[
           'الحساسية 30 مللي أمبير لحماية الأفراد، و100 أو 300 للحريق',
-          'الانفرترات والشواحن تحتاج نوع A أو أعلى',
+          // تعديل 18/12/2026 (تصحيح معلومة): توضيح النوع بدقة.
+          'النوع A هو الأدق للأحمال الحديثة (أجهزة فيها إلكترونيات وموتورات بتيار مستمر نابض)',
+          'الإنفرترات والـ UPS ممكن تحتاج النوع B حسب كتالوج الجهاز — راجع الكتالوج قبل الشراء',
         ],
         warning:
             'القاطع التفاضلي RCD بيقلل الخطر بس، ومش بديل عن الأرضي أبداً. جهاز من غير أرضي مش آمن حتى مع وجود RCD. $_safetyNote',
@@ -526,11 +589,26 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
           break;
         }
       }
-      final fillPct = totalArea /
-          (math.pi *
-                  (conduitInnerDiameter[conduitSizes.indexOf(chosen)] / 2) *
-                  (conduitInnerDiameter[conduitSizes.indexOf(chosen)] / 2)) *
-          100;
+      final chosenInner = math.pi *
+          (conduitInnerDiameter[conduitSizes.indexOf(chosen)] / 2) *
+          (conduitInnerDiameter[conduitSizes.indexOf(chosen)] / 2);
+      final fillPct = totalArea / chosenInner * 100;
+      // تعديل 18/12/2026 (تصحيح خطأ): لو حتى أكبر ماسورة فوق 40%،
+      // ممنوع نعرض 32 كماسورة «مناسبة».
+      if (needed > chosenInner) {
+        return CalcResult(
+          lines: <String>[
+            'محتاج ماسورة أكبر من ${_fmt(conduitSizes.last, 0)} مم — نسبة الامتلاء هتعدي 40%',
+            'الحل: قسّم الأسلاك على ماسورتين، أو استخدم ماسورة أكبر من الجدول',
+          ],
+          steps: <String>[
+            'مساحة ${count.toInt()} أسلاك = ${_fmt(totalArea)} مم²',
+            'المساحة الداخلية المطلوبة (40%) = ${_fmt(needed)} مم²',
+            'أكبر ماسورة في الجدول (${_fmt(conduitSizes.last, 0)} مم) مساحتها ${_fmt(chosenInner)} مم² — أقل من المطلوب',
+          ],
+          warning: 'امتلاء الماسورة فوق 40% بيمنع سحب الأسلاك ويسخّنها. $_safetyNote',
+        );
+      }
       return CalcResult(
         lines: <String>[
           'أصغر ماسورة مناسبة = ${_fmt(chosen, 0)} مم',
@@ -642,21 +720,39 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
       CalcField(key: 'sun', label: 'ساعات الشمس الفعلية', unit: 'ساعة', def: 5),
       CalcField(key: 'eff', label: 'كفاءة النظام', def: 0.75),
       CalcField(key: 'panel', label: 'قدرة اللوح الواحد', unit: 'واط', def: 450),
+      // تعديل 18/12/2026 (تصحيح خطأ): الإنفرتر بيتحدد بأقصى حمل متزامن
+      // (مش بقدرة الألواح)، والبطارية بجهد النظام اللي المستخدم يختاره.
+      CalcField(key: 'maxload', label: 'أقصى حمل متزامن', unit: 'واط', def: 2000),
+      CalcField(
+        key: 'volt',
+        label: 'جهد البطاريات',
+        options: <(String, double)>[
+          ('12 فولت', 12),
+          ('24 فولت', 24),
+          ('48 فولت', 48),
+        ],
+        def: 24,
+      ),
     ],
     compute: (v) {
       final kwp = v['kwh']! / (v['sun']! * v['eff']!);
       final panels = (kwp * 1000 / v['panel']!).ceil();
-      final batteryAh = (v['kwh']! * 1000) / (24 * 0.5);
+      // البطارية على جهد النظام المختار وكفاءة الإنفرتر وعمق تفريغ 50%.
+      final batteryAh = (v['kwh']! * 1000) / (v['volt']! * 0.8 * 0.5);
+      // الإنفرتر على أقصى حمل متزامن بمعامل قدرة 0.8.
+      final inverterKw = v['maxload']! / (1000 * 0.8);
       return CalcResult(
         lines: <String>[
-          'القدرة المطلوبة = ${_fmt(kwp)} كيلوواط ذروة',
+          'القدرة المطلوبة من الألواح = ${_fmt(kwp)} كيلوواط ذروة',
           'عدد الألواح (${_fmt(v['panel']!, 0)} واط) = $panels لوح',
-          'سعة البطاريات (24 فولت، تفريغ 50%) ≈ ${_fmt(batteryAh, 0)} أمبير ساعة',
-          'مقاس الإنفرتر المقترح ≈ ${_fmt(kwp * 1.2)} كيلوواط',
+          'سعة البطاريات (${_fmt(v['volt']!, 0)} فولت، تفريغ 50%، كفاءة إنفرتر 80%) ≈ ${_fmt(batteryAh, 0)} أمبير ساعة',
+          'مقاس الإنفرتر المقترح ≈ ${_fmt(inverterKw)} كيلوواط (على أقصى حمل متزامن ${_fmt(v['maxload']!, 0)} واط)',
         ],
         steps: <String>[
           'kWp = الاستهلاك اليومي / (ساعات الشمس × الكفاءة) = ${_fmt(kwp)}',
           'عدد الألواح = ${_fmt(kwp * 1000, 0)} / ${_fmt(v['panel']!, 0)} = $panels',
+          'Ah = الطاقة اليومية / (جهد البطاريات × كفاءة الإنفرتر × عمق التفريغ) = ${_fmt(batteryAh, 0)}',
+          'الإنفرتر = أقصى حمل متزامن / (1000 × 0.8) = ${_fmt(inverterKw)} كيلوواط — مش على قدرة الألواح',
         ],
         warning:
             'بطاريات ومولدات وطاقة شمسية: التركيب يتعمل مع فني متخصص، وأول مرة تحت إشرافه. $_safetyNote',
@@ -668,7 +764,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     id: 'generator',
     title: 'حاسبة المولد',
     category: 'أنظمة احتياطية',
-    desc: '\u2066kVA\u2069 المطلوب مع هامش 25% وتيار بدء الموتور',
+    desc: 'قدرة المولد المطلوبة مع هامش 25% وتيار بدء الموتور',
     fields: const <CalcField>[
       CalcField(key: 'kw', label: 'إجمالي الأحمال', unit: 'كيلوواط', def: 10),
       CalcField(key: 'motor', label: 'قدرة أكبر موتور', unit: 'كيلوواط', def: 3),
@@ -735,8 +831,8 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
               : 'فوق 10 أوم — زوّد عدد القضبان أو طولها، والقياس الفعلي هو الحكم',
         ],
         steps: <String>[
-          'R = (ρ / (2πL)) × (ln(4L/d) − 1)',
-          '= (${v['rho']} / (2 × 3.14 × ${v['len']})) × (ln(4 × ${v['len']} / 0.016) − 1) = ${_fmt(single)} أوم',
+          'R = (ρ / (2πL)) × (ln(8L/d) − 1)',
+          '= (${v['rho']} / (2 × 3.14 × ${v['len']})) × (ln(8 × ${v['len']} / ${_fmt(v['dia']! / 1000, 3)}) − 1) = ${_fmt(single)} أوم',
           'معامل القضبان المتوازية = $factor، الكلية = ${_fmt(total)} أوم',
         ],
         warning:
@@ -749,7 +845,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     id: 'pf',
     title: 'تحسين معامل القدرة',
     category: 'تحميل وحماية',
-    desc: '\u2066kVAr = P × (tan φ1 − tan φ2)\u2069',
+    desc: 'بيحسب الكيلوفار المطلوب لتحسين معامل القدرة',
     fields: const <CalcField>[
       CalcField(key: 'kw', label: 'القدرة الفعالة', unit: 'كيلوواط', def: 10),
       CalcField(key: 'cos1', label: 'معامل القدرة الحالي', def: 0.8),
@@ -814,7 +910,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     id: 'units',
     title: 'محول وحدات',
     category: 'تكاليف',
-    desc: 'مم² إلى \u2066AWG\u2069، واط إلى كيلوواط، حصان إلى كيلوواط',
+    desc: 'تحويل الوحدات: مقطع الكابل، الواط، والحصان',
     fields: const <CalcField>[
       CalcField(
         key: 'section',

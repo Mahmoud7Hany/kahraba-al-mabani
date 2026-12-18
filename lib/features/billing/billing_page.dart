@@ -1,3 +1,6 @@
+// تعديل 18/12/2026 (إصلاح عيب): التقدير بقى يتسجل شغلانة في ملف العميل
+// (موجود أو جديد) مع رسالة نجاح/خطأ، والنتيجة بتتحسب لحظياً مع الدفعة
+// المقدمة وباقي الحقول بدل ما تستنى tab أو ضغطة الزر.
 // billing_page.dart — محاسبة الزبون وحساب الشغل
 // 1) حاسبة النقط: عدد وسعر لكل نوع، وإجمالي المصنعية.
 // 2) تكلفة الشغل الكاملة: خامات + مصنعية + إضافات، مع دفعة ومتبقي.
@@ -8,8 +11,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
+import '../../core/accounts.dart';
 import '../../core/billing.dart';
+import '../../core/calculator.dart';
 import '../jobs/jobs_page.dart';
+import '../../app/ui.dart';
 
 /// صفحة محاسبة الزبون.
 /// [embedded] = true عندما تكون تبويباً داخل الـ Shell (بلا Scaffold
@@ -103,33 +109,118 @@ class _BillingPageState extends State<BillingPage> {
     );
   }
 
-  void _computeCost() {
+  /// تعديل 18/12/2026 (إصلاح عيب): حساب من المدخلات الحالية — يُستخدم
+  /// للحساب الحيّ مع كل تغيير وللزر.
+  JobCost _costFromInputs() {
     final materials = double.tryParse(_materialsController.text) ?? 0;
     final extras = double.tryParse(_extrasController.text) ?? 0;
     final down = double.tryParse(_downController.text) ?? 0;
-    final cost = jobCost(
+    return jobCost(
       materials: materials,
       labor: _laborTotal,
       extras: extras,
       downPayment: down,
     );
-    widget.state.saveBillingForm(<String, dynamic>{
-      'materials': materials,
-      'extras': extras,
-      'downPayment': down,
-      'customerName': _customerController.text,
-      'labor': _laborTotal,
-      'total': cost.total,
-    });
-    widget.state.setLastEstimate(<String, dynamic>{
-      'labor': _laborTotal,
-      'materials': materials,
-      'extras': extras,
-      'total': cost.total,
-      'downPayment': down,
-      'customerName': _customerController.text,
-    });
+  }
+
+  /// تعديل 18/12/2026 (إصلاح عيب): النتيجة (والمتبقي) بتتحسب لحظياً مع
+  /// كل تغيير في الخامات/الإضافات/الدفعة المقدمة — قبل كده الدفعة
+  /// المقدمة كانت بتتقبل الكتابة لكن الحساب بيتجاهلها لحد ما تعمل tab.
+  void _recalcLive() {
+    setState(() => _cost = _costFromInputs());
+  }
+
+  /// شغلانة التقدير اللي اتحفظت من الزر — بنحدّثها بدل ما نكرّرها.
+  String? _savedJobId;
+
+  /// تعديل 18/12/2026 (إصلاح عيب): الزر كان بيعرض الإجمالي وبس — مفيش
+  /// شغلانة كانت بتتسجل ولا رسالة نجاح/خطأ. بقى بيحفظ التقدير شغلانة
+  /// في ملف العميل: باسم عميل موجود أو باسم جديد (بيعمل العميل)،
+  /// وبيعرض رسالة نجاح، ورسالة خطأ لو الاسم فاضي.
+  Future<void> _computeCost() async {
+    final cost = _costFromInputs();
+    final name = _customerController.text.trim();
     setState(() => _cost = cost);
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('اكتب اسم الزبون الأول — التقدير بيتحفظ في ملفه'),
+        ),
+      );
+      return;
+    }
+    final state = widget.state;
+    var client = state.accountClients
+        .where((c) => c.name.trim() == name)
+        .firstOrNull;
+    final isNewClient = client == null;
+    if (client == null) {
+      final created = AccountClient(
+        id: newCalcId('client'),
+        name: name,
+        createdAt: todayIso(),
+        updatedAt: todayIso(),
+      );
+      state.addAccountClient(created);
+      client = created;
+    }
+    final points = pointsCountTotal(state.pointCounts);
+    final existing = _savedJobId == null
+        ? null
+        : state.accountJobs.where((j) => j.id == _savedJobId).firstOrNull;
+    if (existing != null && existing.clientId == client.id) {
+      existing
+        ..agreedPrice = cost.total
+        ..linkedPoints = points
+        ..linkedTotal = cost.total
+        ..linkedAt = todayIso();
+      state.updateClientJob(
+        existing,
+        changeSummary:
+            'تحديث تقدير محاسبة الزبون: ${formatMoney(cost.total, symbol: state.currencySymbol)}',
+      );
+    } else {
+      final job = ClientJob(
+        id: newCalcId('job'),
+        clientId: client.id,
+        description: 'تقدير تكلفة — محاسبة الزبون',
+        date: todayIso(),
+        type: JobType.finishing,
+        agreedPrice: cost.total,
+        status: JobStatus.ongoing,
+        linkedPoints: points,
+        linkedTotal: cost.total,
+        linkedAt: todayIso(),
+      );
+      state.addClientJob(job);
+      _savedJobId = job.id;
+    }
+    state.saveBillingForm(<String, dynamic>{
+      'materials': cost.materials,
+      'extras': cost.extras,
+      'downPayment': cost.downPayment,
+      'customerName': name,
+      'labor': _laborTotal,
+      'total': cost.total,
+    });
+    state.setLastEstimate(<String, dynamic>{
+      'labor': _laborTotal,
+      'materials': cost.materials,
+      'extras': cost.extras,
+      'total': cost.total,
+      'downPayment': cost.downPayment,
+      'customerName': name,
+    });
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'اتحفظ التقدير في ملف «${client.name}»'
+          '${isNewClient ? ' (عميل جديد)' : ''}'
+          ' — شغلانة ${formatMoney(cost.total, symbol: state.currencySymbol)}',
+        ),
+      ),
+    );
   }
 
   @override
@@ -151,21 +242,35 @@ class _BillingPageState extends State<BillingPage> {
             ),
           ),
           const SizedBox(height: 16),
-          // 1) حاسبة النقط
-          Row(
-            children: <Widget>[
-              const Expanded(
-                child: Text(
-                  'حاسبة النقط (المصنعية)',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
+          // تعديل 18/12/2026 (إصلاح عيب): العنوان كان متزاحم مع لينك
+          // «من مشروعي» على نفس السطر — بقوا سطرين منفصلين.
+          const Text(
+            'حاسبة النقط (المصنعية)',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 2),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: _useProjectEstimate,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                minimumSize: const Size(0, 34),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              TextButton.icon(
-                onPressed: _useProjectEstimate,
-                icon: const Icon(Icons.home_work, size: 18),
-                label: const Text('من مشروعي'),
-              ),
-            ],
+              icon: const Icon(Icons.home_work, size: 18),
+              label: const Text('من مشروعي'),
+            ),
+          ),
+          // تلميح أول مرة: يعني إيه نقطة ومصنعية (يتقفل ويفضل مقفول).
+          TermHint(
+            id: 'points_labor',
+            alreadySeen: state.hintSeen('points_labor'),
+            onSeen: state.markHintSeen,
+            text: 'النقطة = وحدة شغل (لمبة/بريزة/مفتاح). '
+                'المصنعية = تكلفة شغلك اليدوي (عدد النقط × سعر النقطة) '
+                'قبل الخامات. «من مشروعي» بيجيب الغرف والنقط المسجلة '
+                'في مشروعك بدل ما تدخلها بإيدك.',
           ),
           const SizedBox(height: 8),
           ...pointTypes.map((type) {
@@ -216,17 +321,37 @@ class _BillingPageState extends State<BillingPage> {
                           state.setPointCount(type.id, count + 1),
                       tooltip: 'زيادة',
                     ),
+                    // تعديل 18/12/2026 (إصلاح عيب): labelText الطافي كان
+                    // بيرسم فوق حد الخانة في RTL والنص بيقطع الخط. بقى
+                    // ليبل عادي فوق الخانة.
                     SizedBox(
-                      width: 76,
-                      child: TextField(
+                      width: 84,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Text(
+                            'السعر',
+                            style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 11,
+                              color: Ui.muted(context),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          TextField(
                         controller: _priceControllers[type.id],
                         keyboardType: TextInputType.number,
+                        style: const TextStyle(
+                            fontFamily: 'Cairo', fontSize: 13),
                         decoration: const InputDecoration(
-                          labelText: 'السعر',
+                          hintText: '0',
                           suffixText: 'جنيه',
+                          suffixStyle: TextStyle(fontSize: 11),
+                          isDense: true,
                           border: OutlineInputBorder(),
                           contentPadding: EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 8),
+                              horizontal: 8, vertical: 10),
                         ),
                         onChanged: (value) {
                           final price = double.tryParse(value);
@@ -235,6 +360,8 @@ class _BillingPageState extends State<BillingPage> {
                           }
                           setState(() {});
                         },
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -284,7 +411,7 @@ class _BillingPageState extends State<BillingPage> {
               labelText: 'اسم الزبون (اختياري)',
               border: OutlineInputBorder(),
             ),
-            onChanged: (_) => _computeCost(),
+            onChanged: (_) => _recalcLive(),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -294,6 +421,7 @@ class _BillingPageState extends State<BillingPage> {
               labelText: 'تكلفة الخامات (جنيه)',
               border: OutlineInputBorder(),
             ),
+            onChanged: (_) => _recalcLive(),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -303,6 +431,7 @@ class _BillingPageState extends State<BillingPage> {
               labelText: 'إضافات (نقل / عدة / أخرى) (جنيه)',
               border: OutlineInputBorder(),
             ),
+            onChanged: (_) => _recalcLive(),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -312,6 +441,7 @@ class _BillingPageState extends State<BillingPage> {
               labelText: 'الدفعة المقدمة (جنيه)',
               border: OutlineInputBorder(),
             ),
+            onChanged: (_) => _recalcLive(),
           ),
           const SizedBox(height: 8),
           Text(
@@ -448,7 +578,7 @@ class _BillingPageState extends State<BillingPage> {
                     ? 'لا توجد شغلانات محفوظة بعد — ابدأ شغل جديد بخطة مرتبة'
                     : '${state.jobs.length} شغلانة محفوظة — اضغط للمتابعة',
               ),
-              trailing: const Icon(Icons.arrow_back_ios, size: 16),
+              trailing: const TrailingChevron(size: 16),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => JobsPage(state: state),
@@ -460,7 +590,7 @@ class _BillingPageState extends State<BillingPage> {
       );
     if (widget.embedded) return body;
     return Scaffold(
-      appBar: AppBar(title: const Text('محاسبة الزبون وحساب الشغل')),
+      appBar: const BrandAppBar(showBack: true, title: 'محاسبة الزبون وحساب الشغل'),
       body: body,
     );
   }

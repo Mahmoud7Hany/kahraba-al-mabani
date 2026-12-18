@@ -7,6 +7,7 @@ import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/projects.dart';
 import '../founding/founding_page.dart';
+import '../../app/ui.dart';
 
 /// صفحة قائمة المشاريع المحفوظة.
 class ProjectsPage extends StatelessWidget {
@@ -16,7 +17,7 @@ class ProjectsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('مشاريعي')),
+      appBar: const BrandAppBar(showBack: true, title: 'مشاريعي'),
       // ListenableBuilder: القائمة تتحدث فوراً بعد الحذف/الفتح
       // (أي notifyListeners من الحالة يعيد بناء الجسم).
       body: ListenableBuilder(
