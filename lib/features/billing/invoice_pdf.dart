@@ -67,7 +67,7 @@ pw.Widget _linesTable(
   pw.Font regular,
   pw.Font bold,
   List<InvoiceLine> lines, {
-  String currencySymbol = 'ج.م',
+  String currencySymbol = 'جنيه',
 }) {
   final rows = <pw.TableRow>[
     pw.TableRow(
@@ -210,7 +210,7 @@ Future<Uint8List> buildCalculatorInvoicePdf({
   required List<CalcItem> items,
   required List<CalcRoom> rooms,
   String invoiceTitle = 'فاتورة أعمال كهرباء',
-  String currencySymbol = 'ج.م',
+  String currencySymbol = 'جنيه',
   Uint8List? logoBytes,
 }) async {
   final (regular, bold) = await _loadFonts();
@@ -256,7 +256,7 @@ Future<Uint8List> buildInvoiceDocumentPdf({
   ClientJob? job,
   List<AccountPayment> payments = const <AccountPayment>[],
   String invoiceTitle = 'فاتورة أعمال كهرباء',
-  String currencySymbol = 'ج.م',
+  String currencySymbol = 'جنيه',
   Uint8List? logoBytes,
 }) async {
   final (regular, bold) = await _loadFonts();
@@ -309,7 +309,7 @@ Future<Uint8List> buildJobInvoicePdf({
   required ClientJob job,
   required List<AccountPayment> payments,
   String invoiceTitle = 'فاتورة أعمال كهرباء',
-  String currencySymbol = 'ج.م',
+  String currencySymbol = 'جنيه',
   Uint8List? logoBytes,
 }) async {
   final (regular, bold) = await _loadFonts();
@@ -359,7 +359,7 @@ Future<Uint8List> buildClientInvoicePdf({
   required List<AccountPayment> payments,
   List<MaterialsList> materials = const <MaterialsList>[],
   String invoiceTitle = 'فاتورة أعمال كهرباء',
-  String currencySymbol = 'ج.م',
+  String currencySymbol = 'جنيه',
   Uint8List? logoBytes,
 }) async {
   final (regular, bold) = await _loadFonts();
@@ -470,7 +470,7 @@ Future<Uint8List> buildMaterialsListPdf({
   required String electricianName,
   required MaterialsList list,
   AccountClient? client,
-  String currencySymbol = 'ج.م',
+  String currencySymbol = 'جنيه',
   Uint8List? logoBytes,
 }) async {
   final (regular, bold) = await _loadFonts();
@@ -564,7 +564,7 @@ String buildMaterialsListText({
   required String electricianName,
   required MaterialsList list,
   AccountClient? client,
-  String currencySymbol = 'ج.م',
+  String currencySymbol = 'جنيه',
 }) {
   final lines = <String>[
     '⚡ كشف خامات — ${list.modeTitle}',
@@ -657,7 +657,7 @@ String buildJobInvoiceText({
   required AccountClient client,
   required ClientJob job,
   required List<AccountPayment> payments,
-  String currencySymbol = 'ج.م',
+  String currencySymbol = 'جنيه',
 }) {
   final received = jobReceived(job.id, payments);
   final remaining = jobRemaining(job, payments);
@@ -693,7 +693,7 @@ String buildClientInvoiceText({
   required List<ClientJob> jobs,
   required List<AccountPayment> payments,
   List<MaterialsList> materials = const <MaterialsList>[],
-  String currencySymbol = 'ج.م',
+  String currencySymbol = 'جنيه',
 }) {
   final agreed = agreedTotalFor(jobs) +
       materialsTotalFor(client.id, materials);

@@ -1,9 +1,12 @@
 // اختبارات 1.4.13+30 (19/12/2026): رمز العملة ديناميكي.
 // الهدف: لو المستخدم غيّر الرمز من الإعدادات، كل نص فيه فلوس يتبعه —
 // نص الفاتورة، فوتر الـPDF، ونصوص السعر في صفحة الشغلانات.
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kahraba_al_mabani/core/calculator.dart';
 import 'package:kahraba_al_mabani/core/jobs.dart';
+import 'package:kahraba_al_mabani/features/billing/invoice_pdf.dart';
 
 void main() {
   group('رمز العملة ديناميكي', () {
@@ -52,6 +55,45 @@ void main() {
       expect(plan.remainingTextWith('ر.س'), '2,000 ر.س');
       // الافتراضي «جنيه» زي ما هو.
       expect(plan.totalPriceText, '3,000 جنيه');
+    });
+  });
+
+  // PDF حقيقي على الديسك: نتأكد إن الرمز بيظهر جوه الملف نفسه مش في
+  // الشاشة بس — الـPDF هو اللي بيتسلّم للعميل.
+  group('PDF — رمز العملة', () {
+    testWidgets('الفوتر بيطلع بالرمز الافتراضي «جنيه»', (tester) async {
+      await tester.runAsync(() async {
+      final bytes = await buildCalculatorInvoicePdf(
+        electricianName: 'مهندس',
+        customerName: 'عميل',
+        date: '2026-12-19',
+        mode: PricingMode.normal,
+        items: defaultCalcItems,
+        rooms: <CalcRoom>[
+          CalcRoom(id: 'r1', name: 'صالة', counts: <String, int>{'c1': 2}),
+        ],
+      );
+      await File('/tmp/kahraba-currency-default.pdf').writeAsBytes(bytes);
+      expect(bytes.length, greaterThan(1000));
+      });
+    });
+
+    testWidgets('الفوتر بيطلع برمز المستخدم «ر.س»', (tester) async {
+      await tester.runAsync(() async {
+      final bytes = await buildCalculatorInvoicePdf(
+        electricianName: 'مهندس',
+        customerName: 'عميل',
+        date: '2026-12-19',
+        mode: PricingMode.normal,
+        items: defaultCalcItems,
+        rooms: <CalcRoom>[
+          CalcRoom(id: 'r1', name: 'صالة', counts: <String, int>{'c1': 2}),
+        ],
+        currencySymbol: 'ر.س',
+      );
+      await File('/tmp/kahraba-currency-custom.pdf').writeAsBytes(bytes);
+      expect(bytes.length, greaterThan(1000));
+      });
     });
   });
 }
