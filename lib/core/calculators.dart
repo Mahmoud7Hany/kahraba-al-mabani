@@ -153,6 +153,14 @@ String breakerCurveFor(int typeIndex) => switch (typeIndex) {
 /// هل القيمة صالحة كمقام في قسمة؟
 bool isPositiveInput(double v) => v.isFinite && v > 0;
 
+/// نتيجة موحّدة لمُدخل خارج النطاق المسموح (19/12/2026): بتقول القاعدة
+/// بدل ما الحاسبة تقبل قيمة غلط وتطلع نتيجة غلط.
+CalcResult invalidRange(String fieldLabel, String rule) => CalcResult(
+      lines: <String>['مش هينفع نحسب — في قيمة خارج النطاق'],
+      steps: <String>['الحقل «$fieldLabel»: $rule.'],
+      warning: _safetyNote,
+    );
+
 /// نتيجة موحّدة لمُدخل غير صالح (بدل Infinity أو NaN أو استثناء).
 CalcResult invalidInput(String fieldLabel) => CalcResult(
       lines: const <String>['مش هينفع نحسب — في قيمة لازم تتعدّل'],
@@ -297,6 +305,12 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     compute: (v) {
       final i = v['i']!;
       final len = v['len']!;
+      // تعديل 19/12/2026 (عيب 6): الحقل نسبة % — كان بيقبل 220 ويطلّع
+      // مقطع أصغر من غير تحذير. دلوقتي بيترفض برّه النطاق.
+      if (!(v['vd']! > 0 && v['vd']! <= 10)) {
+        return invalidRange('هبوط الجهد المسموح',
+            'نسبة مئوية بين 0.5% و10% (الشائع 3%) — متكتبش 220 هنا');
+      }
       final factor = v['method']! * v['temp']! * v['group']!;
       // تعديل 18/12/2026 (تصحيح خطأ): المقطع لازم يحقق الشرطين مع بعض —
       // الأمبيرية بعد التصحيح AND هبوط الجهد المسموح. قبل كده كان
@@ -316,7 +330,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
         return CalcResult(
           lines: <String>[
             'المقطع مش كافي — التيار ${_fmt(i)} أمبير أكبر من تحمل أكبر مقطع في الجدول (${_fmt(wireSections.last)} مم² = ${_fmt(wireAmpacity.last * factor)} أمبير بعد التصحيح)',
-            'الحل: كابل أكبر من الجدول، أو تقسيم الحمل على أكتر من دائرة',
+            'الحل: كابل أكبر من الجدول، أو تقسيم الحمل على دوائر بحيث كل دائرة متحملش أكتر من ${_fmt(wireSections.last)} مم² بعد التصحيح',
           ],
           steps: <String>[
             'معامل التصحيح الكلي = ${_fmt(factor)}',
@@ -483,7 +497,9 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
           lines: <String>[
             'السلك مش كافي — مفيش قاطع قياسي يناسب الحمل ده على المقطع ${_fmt(section)} مم²',
             'تحمل السلك Iz = ${_fmt(iz, 0)} أمبير وتيار الحمل Ib = ${_fmt(ib)} أمبير',
-            'الحل: زوّد مقطع السلك، أو قسّم الحمل على دائرتين',
+            'الحل: زوّد مقطع السلك لحد ما يتحمل ${_fmt(ib)} أمبير، '
+                'أو قسّم على ${_fmt((ib / iz).ceilToDouble(), 0)} دوائر — '
+                'كل دائرة متحملش أكتر من ${_fmt(iz, 0)} أمبير (تحمل المقطع الحالي)',
           ],
           steps: <String>[
             'تيار الحمل Ib = ${_fmt(ib)} أمبير',
@@ -624,7 +640,9 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
         return CalcResult(
           lines: <String>[
             'محتاج ماسورة أكبر من ${_fmt(conduitSizes.last, 0)} مم — نسبة الامتلاء هتعدي 40%',
-            'الحل: قسّم الأسلاك على ماسورتين، أو استخدم ماسورة أكبر من الجدول',
+            'الحل: ${_fmt((needed / chosenInner).ceilToDouble(), 0)} مواسير من مقاس '
+                '${_fmt(conduitSizes.last, 0)} مم — كل واحدة فيها ${_fmt(totalArea / (needed / chosenInner).ceilToDouble())} مم² '
+                'بامتلاء ${_fmt(totalArea / (needed / chosenInner).ceilToDouble() / chosenInner * 100)}% (تحت الحد 40%)',
           ],
           steps: <String>[
             'مساحة ${count.toInt()} أسلاك = ${_fmt(totalArea)} مم²',
@@ -725,8 +743,15 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
       CalcField(key: 'dod', label: 'عمق التفريغ', def: 0.5, positive: true),
     ],
     compute: (v) {
-      if (!isPositiveInput(v['eff']!) || !isPositiveInput(v['dod']!)) {
-        return invalidInput('كفاءة الإنفرتر وعمق التفريغ');
+      // تعديل 19/12/2026 (عيب 7): كفاءة 1.1 كانت بتتقبل وتطلّع سعة أقل
+      // من الحقيقة (110% كفاءة = مستحيل).
+      if (!(v['eff']! > 0 && v['eff']! <= 1)) {
+        return invalidRange('كفاءة الإنفرتر',
+            'رقم بين 0 و1 — 0.85 يعني 85%، ومينفعش تعدّي 100%');
+      }
+      if (!(v['dod']! > 0 && v['dod']! <= 1)) {
+        return invalidRange('عمق التفريغ',
+            'رقم بين 0 و1 — 0.5 يعني 50% من سعة البطارية');
       }
       final energy = v['load']! * v['hours']!;
       final ah = energy / (v['volt']! * v['eff']! * v['dod']!);
@@ -827,7 +852,21 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
       CalcField(key: 'pf', label: 'معامل القدرة', def: 0.85, positive: true),
     ],
     compute: (v) {
-      if (!isPositiveInput(v['pf']!)) return invalidInput('معامل القدرة');
+      // تعديل 19/12/2026 (عيب 8): موتور أكبر من إجمالي الأحمال كان
+      // بيتقبل ويطلّع رقم أكبر من الحقيقة.
+      if (!(v['pf']! > 0 && v['pf']! <= 1)) {
+        return invalidRange('معامل القدرة', 'رقم بين 0 و1 (0.85 يعني 85%)');
+      }
+      if (v['motor']! > v['kw']!) {
+        return CalcResult(
+          lines: <String>['مش هينفع نحسب — قدرة الموتور أكبر من إجمالي الأحمال'],
+          steps: <String>[
+            'قدرة أكبر موتور = ${_fmt(v['motor']!)} كيلوواط، وإجمالي الأحمال = ${_fmt(v['kw']!)} كيلوواط',
+            'إجمالي الأحمال المفروض يشمل الموتور نفسه — صحّح الرقمين الأول',
+          ],
+          warning: _safetyNote,
+        );
+      }
       final base = v['kw']! / v['pf']!;
       final motorExtra =
           v['motor']! * (v['start']! - 1) / v['pf']!;
@@ -930,6 +969,21 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
       }
       if (!isPositiveInput(c2) || c2 > 1) {
         return invalidInput('معامل القدرة المستهدف (بين 0 و1)');
+      }
+      // تعديل 19/12/2026 (عيب 9): هدف أقل من الحالي كان بيطلّع kVAr سالب.
+      if (c2 <= c1) {
+        return CalcResult(
+          lines: <String>[
+            'مش هينفع نحسب — الهدف (${_fmt(c2, 2)}) مش أعلى من الحالي (${_fmt(c1, 2)})',
+            'المكثفات بترفع معامل القدرة لفوق، مش بتنزّله',
+          ],
+          steps: <String>[
+            'kVAr = P × (tan φ1 − tan φ2)',
+            'لو φ2 أكبر من φ1 الفرق يطلع سالب — يعني الهدف مش تحسين',
+            'اختار هدف أعلى من ${_fmt(c1, 2)} (مثلاً 0.95)',
+          ],
+          warning: _safetyNote,
+        );
       }
       final kvar = powerFactorKvar(v['kw']!, c1, c2);
       return CalcResult(

@@ -18,6 +18,7 @@ import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/accounts.dart';
 import '../../core/calculator.dart';
+import '../../core/normalize.dart';
 import 'invoices_page.dart';
 import 'payment_sheet.dart';
 import 'room_calculator_page.dart';
@@ -136,8 +137,43 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
       );
       return;
     }
-    final agreed =
-        double.tryParse(_agreedController.text) ?? _linesTotal;
+    // تعديل 19/12/2026 (عيب 1): السعر المتفق عليه بيتقري بالعربي والإنجليزي،
+    // ومينفعش يبقى صفر والبنود ليها قيمة — ده كان بيخلي الفاتورة «مخلّصة»
+    // والفلوس مش بتدخل رصيد العميل.
+    final agreed = parseNumber(_agreedController.text) ?? _linesTotal;
+    if (agreed <= 0 && _linesTotal > 0) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text(
+                'السعر المتفق عليه لازم يكون أكبر من صفر — الإجمالي مش صفر')),
+      );
+      return;
+    }
+    if (_agreedEdited && (agreed - _linesTotal).abs() > 0.01) {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('السعر المتفق عليه مختلف عن البنود'),
+          content: Text(
+            'البنود بإجمالي ${formatMoney(_linesTotal, symbol: state.currencySymbol)}، '
+            'وأنت كتبت ${formatMoney(agreed, symbol: state.currencySymbol)}.\n'
+            'المتبقي على العميل هيتحسب على الرقم اللي كتبته.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('رجوع أعدّله'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('متأكد، كمّل'),
+            ),
+          ],
+        ),
+      );
+      if (sure != true) return;
+    }
     final desc = _jobDescController.text.trim().isEmpty
         ? 'فاتورة ${_kind == 'points' ? 'نقاط' : 'بنود'}'
         : _jobDescController.text.trim();
@@ -252,7 +288,14 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                                 );
                                 return;
                               }
-                              setState(() => _step++);
+                              // تعديل 19/12/2026 (عيب 1): السعر المتفق
+                              // عليه كان بيتظبط على الإجمالي قبل ما البنود
+                              // تتكتب، فيفضل صفر. بنزامنه كل ما ننتقل خطوة
+                              // (وطالما المستخدم ما عدّلوش بنفسه).
+                              setState(() {
+                                _step++;
+                                _syncAgreedDefault();
+                              });
                             }
                           : _createInvoice,
                       // عطل محرك Flutter للويب (HTML renderer) — لا تلمس:
@@ -552,12 +595,17 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                             border: OutlineInputBorder(),
                           ),
                           onChanged: (value) {
+                            // تعديل 19/12/2026 (عيب 2): بنقرا القيم
+                            // الحالية من القائمة نفسها، مش من نسخة البناء
+                            // القديمة — عشان الاسم ما يتمسحش لما تعدّل
+                            // العدد أو السعر بعده.
                             _itemLines[index] = InvoiceLine(
                               group: '',
                               label: value,
-                              qty: line.qty,
-                              unitPrice: line.unitPrice,
+                              qty: _itemLines[index].qty,
+                              unitPrice: _itemLines[index].unitPrice,
                             );
+                            setState(() {});
                           },
                         ),
                       ),
@@ -585,12 +633,12 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                             border: OutlineInputBorder(),
                           ),
                           onChanged: (value) {
-                            final qty = int.tryParse(value) ?? 0;
+                            final qty = parseNumber(value)?.round() ?? 0;
                             _itemLines[index] = InvoiceLine(
                               group: '',
-                              label: line.label,
+                              label: _itemLines[index].label,
                               qty: qty,
-                              unitPrice: line.unitPrice,
+                              unitPrice: _itemLines[index].unitPrice,
                             );
                             setState(() {});
                           },
@@ -613,11 +661,11 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                             border: const OutlineInputBorder(),
                           ),
                           onChanged: (value) {
-                            final price = double.tryParse(value) ?? 0;
+                            final price = parseNumber(value) ?? 0;
                             _itemLines[index] = InvoiceLine(
                               group: '',
-                              label: line.label,
-                              qty: line.qty,
+                              label: _itemLines[index].label,
+                              qty: _itemLines[index].qty,
                               unitPrice: price,
                             );
                             setState(() {});
@@ -643,12 +691,18 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
-            onPressed: () => setState(() => _itemLines.add(InvoiceLine(
-                  group: '',
-                  label: '',
-                  qty: 1,
-                  unitPrice: 0,
-                ))),
+            // تعديل 19/12/2026 (عيب 2 — سبب إضافي): إضافة بند كانت
+            // بتضيف السطر من غير ما تضيف مفتاحه في _itemKeys، فالبناء
+            // بيرمي RangeError عند أول بند.
+            onPressed: () => setState(() {
+                  _itemLines.add(InvoiceLine(
+                    group: '',
+                    label: '',
+                    qty: 1,
+                    unitPrice: 0,
+                  ));
+                  _itemKeys.add(newCalcId('line'));
+                }),
             icon: const Icon(Icons.add),
             label: const IgnorePointer(child: Text('إضافة بند')),
           ),

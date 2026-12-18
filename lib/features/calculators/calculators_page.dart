@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/calculators.dart';
+import '../../core/normalize.dart';
 import '../../core/founding.dart';
 import '../../core/laws.dart';
 import '../laws/laws_page.dart';
@@ -531,7 +532,9 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       if (field.options != null) {
         values[field.key] = _selectValues[field.key] ?? field.def;
       } else {
-        final parsed = double.tryParse(_controllers[field.key]!.text.trim());
+        // 19/12/2026 (عيب 11): الأرقام العربية «٥» كانت بترفض — parseNumber
+        // بيفهم العربي والإنجليزي مع بعض.
+        final parsed = parseNumber(_controllers[field.key]!.text.trim());
         // NaN وInfinity بيعدّوا من tryParse — ممنوعين في أي حساب.
         if (parsed == null || !parsed.isFinite) {
           setState(() => _error = 'أدخل رقماً صحيحاً في حقل "${field.label}"');
