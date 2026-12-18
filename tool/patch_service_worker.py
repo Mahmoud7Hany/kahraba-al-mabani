@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""ترقيع الـservice worker بعد بناء الويب (19/12/2026 — عيب 3).
+"""استبدال معالج fetch في flutter_service_worker.js (19/12/2026 — عيب 3).
 
-المشكلة: Flutter بيولّد flutter_service_worker.js بيفترض إن التطبيق على جذر
-الدومين. لما التطبيق على /kahraba-al-mabani/، طلب التنقّل (navigation) بيبقى
-مفتاحه "kahraba-al-mabani/" وده مش موجود في RESOURCES، فالـworker بيسيب الطلب
-للشبكة — ومع قطع النت بيطلع ERR_INTERNET_DISCONNECTED.
+المولَّد من Flutter بيفترض إن التطبيق على جذر الدومين: مفاتيح RESOURCES
+نسبة لجذر التطبيق، لكن الطلب بيتقارن بمفتاح نسبة لجذر الدومين — على
+/ kahraba-al-mabani/ كل المفاتيح بتفشل فكل الطلبات بتخرج للشبكة، وإعادة
+التحميل أوفلاين بتطلع ERR_INTERNET_DISCONNECTED.
 
-الحل: بنحقن معالج تنقّل قبل فحص RESOURCES: بيجرّب الشبكة الأول، ولو فشلت
-بيرجّع index.html من الكاش. النتيجة: إعادة تحميل الصفحة أوفلاين بتفتح التطبيق.
+الحل: معالج fetch بسيط وصريح — كاش أولاً (بتجاهل ?v=)، ولو مش موجود
+نجيب من الشبكة ونحفظه، ولو الشبكة وقعت والطلب تنقّل نرجّع index.html.
+
+كمان بنخزّن كل ملفات التطبيق وقت التثبيت (CORE = كل RESOURCES) عشان
+أول زيارة تكفي للأوفلاين.
+
+يُشغَّل بعد flutter build web وقبل الرفع — وبيشتغل تلقائيًا من
+tool/deploy_gh_pages.sh.
 """
 import re
 import sys
@@ -15,64 +21,49 @@ import sys
 path = sys.argv[1] if len(sys.argv) > 1 else 'build/web/flutter_service_worker.js'
 src = open(path, encoding='utf-8').read()
 
-MARK = '/* offline-navigation-patch */'
+MARK = 'offline-fetch-handler-v2'
 if MARK in src:
     print('already patched')
     sys.exit(0)
 
-anchor = """  // If the URL is not the RESOURCE list then return to signal that the
-  // browser should take over.
-  if (!RESOURCES[key]) {
-    return;
-  }"""
-assert anchor in src, 'anchor not found — Flutter غيّر شكل الـworker'
+# 1) خزّن كل الملفات وقت التثبيت.
+m = re.search(r'const CORE = \[.*?\];', src, re.S)
+assert m, 'CORE مش موجود — Flutter غيّر شكل الـworker'
+src = (src[:m.start()]
+       + '// offline-fetch-handler-v2: كل ملفات التطبيق تتخزن وقت التثبيت\n'
+       + 'const CORE = Object.keys(RESOURCES);'
+       + src[m.end():])
 
-patch = """  // offline-navigation-patch (1/2): مفتاح المورد بيتحسب نسبة لجذر الدومين،
-  // لكن RESOURCES مفاتيحها نسبة لجذر التطبيق. لو التطبيق على /kahraba-al-mabani/
-  // كل المفاتيح بتفشل والـworker بيسيب كل الطلبات للشبكة. بنشيل بادئة النطاق.
-  var scopePath = new URL(self.registration.scope).pathname;
-  if (scopePath !== '/' && key.indexOf(scopePath) === 0) {
-    key = key.substring(scopePath.length);
-  }
-  // offline-navigation-patch (2/2): طلبات التنقّل (فتح صفحة/إعادة تحميل) بتتخدم
-  // من الكاش لو الشبكة وقعت — مهما كان مسار التطبيق (مش الجذر بس).
-  var isNavigation = event.request.mode === 'navigate' ||
-      key == '' || key == '/' || key.endsWith('/') || key == 'index.html';
-  if (isNavigation) {
-    event.respondWith((async () => {
-      var cache = await caches.open(CACHE_NAME);
-      try {
-        var fresh = await fetch(event.request);
-        if (fresh && fresh.ok) {
-          await cache.put('index.html', fresh.clone());
-        }
-        return fresh;
-      } catch (err) {
-        var cached = await cache.match('index.html');
-        if (cached) return cached;
-        throw err;
+# 2) استبدل معالج fetch بالكامل.
+start = src.index('self.addEventListener("fetch"')
+end = src.index('self.addEventListener(\'message\'') if "self.addEventListener('message'" in src else src.index('self.addEventListener("message"')
+handler = '''// offline-fetch-handler-v2: كاش أولاً لكل طلب من نفس الأصل، ولو مش موجود
+// نجيبه من الشبكة ونحفظه، ولو الشبكة وقعت والطلب تنقّل نرجّع index.html.
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(req, {ignoreSearch: true});
+    if (cached) return cached;
+    try {
+      const fresh = await fetch(req);
+      if (fresh && fresh.ok && !url.pathname.endsWith('/')) {
+        await cache.put(req, fresh.clone());
       }
-    })());
-    return;
-  }
-""" + anchor
-
-src = src.replace(anchor, patch, 1)
-
-# (4/4) المطابقة في الكاش بتتجاهل الـquery (?v=build) — الطلبات بتيجي
-# بالـquery والكاش متخزّن من غيره.
-src = src.replace(
-    'return cache.match(event.request).then((response) => {',
-    'return cache.match(event.request, {ignoreSearch: true}).then((response) => {', 1)
-
-# (3/3) خزّن كل ملفات التطبيق وقت التثبيت — كده أول زيارة كفاية للأوفلاين،
-# من غير ما نعتمد على إن كل طلب يعدي على الـworker في الزيارة الأولى.
-import re as _re
-_m = _re.search(r'const CORE = \[.*?\];', src, _re.S)
-if _m and 'Object.keys(RESOURCES)' not in src:
-    src = (src[:_m.start()]
-           + '// offline-navigation-patch (3/3): كل ملفات التطبيق تتخزن وقت التثبيت\n'
-           + 'const CORE = Object.keys(RESOURCES);'
-           + src[_m.end():])
+      return fresh;
+    } catch (err) {
+      if (req.mode === 'navigate') {
+        const idx = await cache.match('index.html', {ignoreSearch: true});
+        if (idx) return idx;
+      }
+      throw err;
+    }
+  })());
+});
+'''
+src = src[:start] + handler + src[end:]
 open(path, 'w', encoding='utf-8').write(src)
 print('patched', path)

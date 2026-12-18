@@ -12,6 +12,10 @@ BASE_HREF="/kahraba-al-mabani/"
 cd "$REPO_DIR"
 flutter build web --release --base-href "$BASE_HREF"
 
+# ترقيع الـservice worker: لازم بعد كل بناء وقبل الرفع، وإلا الأوفلاين
+# بيتكسر على المسار الفرعي (شوف tool/patch_service_worker.py).
+python3 "$REPO_DIR/tool/patch_service_worker.py" build/web/flutter_service_worker.js
+
 # ١) الـAPK لازم يفضل جوه build/web باسم ثابت عشان اللينك مايتغيرش
 if [ -f "$APK_SRC" ]; then
   cp "$APK_SRC" build/web/kahraba-al-mabani.apk
