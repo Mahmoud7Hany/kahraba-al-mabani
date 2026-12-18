@@ -646,6 +646,81 @@ class _TermHintState extends State<TermHint> {
 }
 
 /// شريط تقدّم رفيع (6px) بحافة كاملة.
+/// كارت «كمّل من حيث وقفت» — شكل واحد في الرئيسية والموسوعة:
+/// سطر صغير فوق، اسم الفصل عنوان كبير، وزرار أبيض تحته.
+class ContinueCard extends StatelessWidget {
+  const ContinueCard({super.key, required this.title, required this.onTap});
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Ui.isDark(context);
+    final ink = dark ? const Color(0xFF1B2A44) : AppColors.primary;
+    return AppCard(
+      color: dark ? const Color(0xFF1B2A44) : AppColors.primary,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            'كمّل من حيث وقفت',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              color: Colors.white70,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: 'Cairo',
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Icon(Icons.play_arrow_rounded, size: 18, color: ink),
+                      const SizedBox(width: 6),
+                      Text(
+                        'كمّل القراءة',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class ThinProgress extends StatelessWidget {
   const ThinProgress({super.key, required this.value, this.color});
   final double value;

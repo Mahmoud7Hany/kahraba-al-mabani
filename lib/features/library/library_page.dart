@@ -61,7 +61,6 @@ class _LibraryPageState extends State<LibraryPage> {
   Widget build(BuildContext context) {
     final total = _volumes.fold<int>(0, (s, v) => s + v.chapters.length);
     final done = widget.state.completedChapters.length;
-    final percent = total == 0 ? 0 : (done / total * 100).round();
     final lastId = widget.state.lastReadChapter;
     final last = lastId == null ? null : _chapterIndex[lastId];
 
@@ -83,7 +82,17 @@ class _LibraryPageState extends State<LibraryPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: <Widget>[
-        // تقدمك: أهم رقم في الشاشة، وتحته زر «كمّل من حيث وقفت».
+        // كمّل من حيث وقفت — نفس شكل كارت الرئيسية بالحرف
+        // (مكوّن ContinueCard المشترك)، عشان مايبقاش عندنا شكلين.
+        if (last != null) ...<Widget>[
+          ContinueCard(
+            title: last.$1.title,
+            onTap: () => widget.onOpenChapter(last.$1, last.$2),
+          ),
+          const SizedBox(height: 12),
+        ],
+        // تقدمك: العدّاد والشريط، والرقم بيظهر مرة واحدة بس
+        // (النسبة المكررة اتشالت من هنا ومن الرئيسية).
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,42 +131,10 @@ class _LibraryPageState extends State<LibraryPage> {
                       ],
                     ),
                   ),
-                  if (!_loading)
-                    Text(
-                      '$percent%',
-                      style: const TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.amber,
-                      ),
-                    ),
                 ],
               ),
               const SizedBox(height: 12),
               ThinProgress(value: total == 0 ? 0 : done / total),
-              if (last != null) ...<Widget>[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: PrimaryButton(
-                    label: 'كمّل من حيث وقفت',
-                    icon: Icons.play_arrow,
-                    onPressed: () => widget.onOpenChapter(last.$1, last.$2),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  last.$1.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 11.5,
-                    color: Ui.muted(context),
-                  ),
-                ),
-              ],
             ],
           ),
         ),

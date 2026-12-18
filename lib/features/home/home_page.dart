@@ -249,76 +249,11 @@ class _HomePageState extends State<HomePage> {
         // بيكمّل إيه قبل ما يدوس)، والزرار تحته.
         if (lastId != null) ...<Widget>[
           const SizedBox(height: 12),
-          AppCard(
-            color: Ui.isDark(context)
-                ? const Color(0xFF1B2A44)
-                : AppColors.primary,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Text(
-                  'كمّل من حيث وقفت',
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    color: Colors.white70,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                FutureBuilder<String>(
-                  future: ContentService.instance.chapterTitle(lastId),
-                  builder: (context, snap) => Text(
-                    snap.data ?? lastId,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: 'Cairo',
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: Material(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => _continueFrom(lastId),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: <Widget>[
-                            Icon(Icons.play_arrow_rounded,
-                                size: 18,
-                                color: Ui.isDark(context)
-                                    ? const Color(0xFF1B2A44)
-                                    : AppColors.primary),
-                            const SizedBox(width: 6),
-                            Text(
-                              'كمّل القراءة',
-                              style: TextStyle(
-                                fontFamily: 'Cairo',
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: Ui.isDark(context)
-                                    ? const Color(0xFF1B2A44)
-                                    : AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+          FutureBuilder<String>(
+            future: ContentService.instance.chapterTitle(lastId),
+            builder: (context, snap) => ContinueCard(
+              title: snap.data ?? lastId,
+              onTap: () => _continueFrom(lastId),
             ),
           ),
         ],
@@ -354,15 +289,6 @@ class _HomePageState extends State<HomePage> {
                             ? Colors.white
                             : const Color(0xFF0B1524),
                       ),
-                    ),
-                  ),
-                  Text(
-                    '${totalChapters == 0 ? 0 : (completed / totalChapters * 100).round()}%',
-                    style: const TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.amber,
                     ),
                   ),
                 ],
