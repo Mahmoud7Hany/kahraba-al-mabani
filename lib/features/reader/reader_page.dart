@@ -47,9 +47,9 @@ class _ReaderPageState extends State<ReaderPage> {
       final max = _scrollController.position.maxScrollExtent;
       if (max > 0) {
         final fraction = (_scrollController.offset / max).clamp(0.0, 1.0);
-        // تعديل 19/12/2026 (عيب 10): بنحفظ الموضع نفسه لكل فصل، عشان
-        // «كمّل القراءة» يرجّع المستخدم لنفس النقطة مش لأول الفصل.
-        widget.state.saveChapterScroll(widget.ref.id, fraction);
+        // تعديل 19/12/2026 (عيب 10): بنحفظ الإزاحة بالبكسل نفسها، لأن
+        // النسبة بتتغيّر مع ارتفاع المحتوى فمش بترجّع نفس المكان.
+        widget.state.saveChapterScroll(widget.ref.id, _scrollController.offset);
         if ((fraction - _scrollProgress).abs() > 0.005) {
           setState(() => _scrollProgress = fraction);
         }
@@ -81,8 +81,8 @@ class _ReaderPageState extends State<ReaderPage> {
         if (!mounted || !_scrollController.hasClients) return;
         final saved = widget.state.scrollFor(widget.ref.id);
         final max = _scrollController.position.maxScrollExtent;
-        if (saved > 0.01 && max > 0) {
-          _scrollController.jumpTo((saved * max).clamp(0.0, max));
+        if (saved > 1 && max > 0) {
+          _scrollController.jumpTo(saved.clamp(0.0, max));
         }
       });
     }

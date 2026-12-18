@@ -980,7 +980,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
           steps: <String>[
             'kVAr = P × (tan φ1 − tan φ2)',
             'لو φ2 أكبر من φ1 الفرق يطلع سالب — يعني الهدف مش تحسين',
-            'اختار هدف أعلى من ${_fmt(c1, 2)} (مثلاً 0.95)',
+            'اختار هدف أعلى من ${_fmt(c1, 2)} — مثل 0.98 لو الحالي 0.95',
           ],
           warning: _safetyNote,
         );

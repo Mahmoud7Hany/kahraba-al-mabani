@@ -236,12 +236,15 @@ class AppState extends ChangeNotifier {
       Map<String, String>.unmodifiable(_maintenanceDone);
   String? get lastReadChapter => _lastReadChapter;
 
-  /// موضع الوقوف في فصل (0..1).
+  /// موضع الوقوف في فصل بالبكسل (19/12/2026 — عيب 10).
+  /// قبل كده كنا بنحفظ نسبة من طول الصفحة، والنسبة مش كفاية لأن ارتفاع
+  /// المحتوى بيتغيّر (صور/خطوط/مقاس الشاشة) فالرجوع كان بيقرب للموضع
+  /// مش بيرجّعه. البكسل بيدّي نفس المكان بالظبط.
   double scrollFor(String chapterId) => _chapterScroll[chapterId] ?? 0;
 
-  /// حفظ موضع الوقوف في فصل — بيتنادى من شاشة القراءة أثناء السكرول.
-  void saveChapterScroll(String chapterId, double fraction) {
-    final value = fraction.clamp(0.0, 1.0);
+  /// حفظ موضع الوقوف (بالبكسل) في فصل — بيتنادى من شاشة القراءة.
+  void saveChapterScroll(String chapterId, double offsetPx) {
+    final value = offsetPx < 0 ? 0.0 : offsetPx;
     if ((_chapterScroll[chapterId] ?? 0) == value) return;
     _chapterScroll[chapterId] = value;
     _save();

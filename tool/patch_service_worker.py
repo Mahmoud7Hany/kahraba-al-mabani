@@ -31,8 +31,36 @@ m = re.search(r'const CORE = \[.*?\];', src, re.S)
 assert m, 'CORE مش موجود — Flutter غيّر شكل الـworker'
 src = (src[:m.start()]
        + '// offline-fetch-handler-v2: كل ملفات التطبيق تتخزن وقت التثبيت\n'
-       + 'const CORE = Object.keys(RESOURCES);'
+       + 'const CORE = Object.keys(RESOURCES).filter(function (k) {\n'
+       + "  return k && k.charAt(0) !== '/';\n"
+       + '});'
        + src[m.end():])
+
+# 1b) تثبيت متسامح: كل ملف لوحده، والفشل مايوقفش التثبيت (كان "/" بيرجع
+# 404 على GitHub Pages فيفشل addAll كله والـworker ما بيتفعّلش).
+_install_old = '''self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  return event.waitUntil(
+    caches.open(TEMP).then((cache) => {
+      return cache.addAll(
+        CORE.map((value) => new Request(value, {'cache': 'reload'})));
+    })
+  );
+});'''
+_install_new = '''self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  return event.waitUntil((async () => {
+    const cache = await caches.open(TEMP);
+    await Promise.all(CORE.map(async (value) => {
+      try {
+        const res = await fetch(new Request(value, {'cache': 'reload'}));
+        if (res && res.ok) await cache.put(value, res);
+      } catch (e) { /* نتجاهل: الملف هيتجاب من الشبكة وقت الاستخدام */ }
+    }));
+  })());
+});'''
+if _install_old in src:
+    src = src.replace(_install_old, _install_new, 1)
 
 # 2) استبدل معالج fetch بالكامل.
 start = src.index('self.addEventListener("fetch"')

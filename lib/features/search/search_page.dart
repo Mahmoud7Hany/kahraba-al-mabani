@@ -129,6 +129,85 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
+  /// صفحة مصطلح مسرد مستقلة (19/12/2026 — عيب 12): شريط واحد بس،
+  /// والمصطلح نفسه هو أول حاجة على الشاشة — مش صفحة المراجع العامة.
+  void _openGlossaryTerm(String arabic, String english) {
+    final matches = kGlossaryTerms
+        .where((g) => g.$1 == arabic || g.$2 == english)
+        .toList();
+    _push(Scaffold(
+      appBar: BrandAppBar(showBack: true, title: 'المصطلح · $arabic'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: <Widget>[
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  arabic,
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: Ui.isDark(context)
+                        ? Colors.white
+                        : const Color(0xFF0B1524),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  english,
+                  style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.amber,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'من مسرد المصطلحات (عربي — إنجليزي).',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 12,
+                    color: Ui.muted(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          const SectionHeading(title: 'مصطلحات قريبة'),
+          const SizedBox(height: 8),
+          ...matches.map((g) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: AppCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    children: <Widget>[
+                      const IconTile(
+                          icon: Icons.translate, tone: TileTone.green, size: 36),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${g.$1} — ${g.$2}',
+                          style: const TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )),
+        ],
+      ),
+    ));
+  }
+
   void _openReferences(String section, {String? glossaryTerm}) {
     _push(Scaffold(
       appBar: BrandAppBar(
@@ -226,7 +305,7 @@ class _SearchPageState extends State<SearchPage> {
             'مصطلح · ${term.$2}',
             Icons.translate,
             TileTone.green,
-            () => _openReferences('glossary', glossaryTerm: term.$1),
+            () => _openGlossaryTerm(term.$1, term.$2),
           ));
         }
       }
