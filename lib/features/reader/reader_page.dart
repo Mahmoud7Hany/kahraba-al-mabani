@@ -83,7 +83,12 @@ class _ReaderPageState extends State<ReaderPage> {
         if (!mounted || !_scrollController.hasClients) return;
         final saved = widget.state.scrollFor(widget.ref.id);
         final max = _scrollController.position.maxScrollExtent;
-        if (saved > 1) _pendingRestore = saved;
+        if (saved > 1) {
+          _pendingRestore = saved;
+          // المحتوى ساعات لسه بيتخطّط بعد أول إطار — بنحاول كذا مرة
+          // لحد ما maxScrollExtent يبقى أكبر من صفر (19/12/2026).
+          _retryRestore(0);
+        }
         if (saved > 1 && max > 0) {
           _pendingRestore = null;
           _scrollController.jumpTo(saved.clamp(0.0, max));
@@ -333,6 +338,20 @@ class _ReaderPageState extends State<ReaderPage> {
         ),
       ),
     );
+  }
+
+  /// محاولات استرجاع الموضع: كل 120ms لحد 12 محاولة، وبتقف أول ما تنجح.
+  void _retryRestore(int attempt) {
+    if (!mounted || _pendingRestore == null) return;
+    if (attempt > 12) {
+      _pendingRestore = null;
+      return;
+    }
+    Future<void>.delayed(const Duration(milliseconds: 120), () {
+      if (!mounted || _pendingRestore == null) return;
+      _recomputeProgress();
+      if (_pendingRestore != null) _retryRestore(attempt + 1);
+    });
   }
 
   /// إعادة حساب نسبة التقدم من offset الحالي و maxScrollExtent الحالي
