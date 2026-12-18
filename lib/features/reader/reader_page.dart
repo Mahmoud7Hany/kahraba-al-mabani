@@ -46,10 +46,13 @@ class _ReaderPageState extends State<ReaderPage> {
     _scrollController.addListener(() {
       final max = _scrollController.position.maxScrollExtent;
       if (max > 0) {
-        setState(() {
-          _scrollProgress =
-              (_scrollController.offset / max).clamp(0.0, 1.0);
-        });
+        final fraction = (_scrollController.offset / max).clamp(0.0, 1.0);
+        // تعديل 19/12/2026 (عيب 10): بنحفظ الموضع نفسه لكل فصل، عشان
+        // «كمّل القراءة» يرجّع المستخدم لنفس النقطة مش لأول الفصل.
+        widget.state.saveChapterScroll(widget.ref.id, fraction);
+        if ((fraction - _scrollProgress).abs() > 0.005) {
+          setState(() => _scrollProgress = fraction);
+        }
       }
     });
     _load();
@@ -71,6 +74,16 @@ class _ReaderPageState extends State<ReaderPage> {
         _chapter = chapter;
         _siblings = volume.chapters;
         _loading = false;
+      });
+      // استرجاع موضع الوقوف بعد ما المحتوى يتخطّط (مش قبلها — المقاس
+      // مش معروف قبل الرسم).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollController.hasClients) return;
+        final saved = widget.state.scrollFor(widget.ref.id);
+        final max = _scrollController.position.maxScrollExtent;
+        if (saved > 0.01 && max > 0) {
+          _scrollController.jumpTo((saved * max).clamp(0.0, max));
+        }
       });
     }
   }

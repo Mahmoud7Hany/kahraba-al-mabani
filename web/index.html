@@ -51,6 +51,13 @@
         navigator.serviceWorker.getRegistration().then(function (reg) {
           if (reg) reg.update();
         }).catch(function () {});
+        // أوفلاين (عيب 3، 19/12/2026): الـservice worker بيحفظ ملفات التطبيق
+        // (main.dart.js + canvaskit + المحتوى) بعد التثبيت. من غير السطر ده
+        // أول زيارة مش بتخزّن كل الملفات، فإعادة التحميل أوفلاين بتطلع صفحة
+        // بيضا. الرسالة دي بتخلي الـworker ينزّل الباقي في الخلفية.
+        navigator.serviceWorker.ready.then(function (reg) {
+          if (reg.active) reg.active.postMessage('downloadOffline');
+        }).catch(function () {});
       });
     })();
   </script>

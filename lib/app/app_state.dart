@@ -36,6 +36,11 @@ class AppState extends ChangeNotifier {
   final Map<String, double> _quizScores = <String, double>{};
   String? _lastReadChapter;
 
+  /// موضع القراءة في كل فصل (كسر من 0 لـ1 من طول الصفحة) — 19/12/2026
+  /// (عيب 10): «كمّل القراءة» كان بيفتح الفصل من أوله. المفتاح الجديد
+  /// إضافي، ولو مش موجود في بيانات قديمة بتبدأ من الأول عادي.
+  final Map<String, double> _chapterScroll = <String, double>{};
+
   // --- معالج التأسيس: نوع المشروع المختار (يظبط باقي التطبيق) ---
   String _projectType = '';
   int _rooms = 3;
@@ -230,6 +235,17 @@ class AppState extends ChangeNotifier {
   Map<String, String> get maintenanceDone =>
       Map<String, String>.unmodifiable(_maintenanceDone);
   String? get lastReadChapter => _lastReadChapter;
+
+  /// موضع الوقوف في فصل (0..1).
+  double scrollFor(String chapterId) => _chapterScroll[chapterId] ?? 0;
+
+  /// حفظ موضع الوقوف في فصل — بيتنادى من شاشة القراءة أثناء السكرول.
+  void saveChapterScroll(String chapterId, double fraction) {
+    final value = fraction.clamp(0.0, 1.0);
+    if ((_chapterScroll[chapterId] ?? 0) == value) return;
+    _chapterScroll[chapterId] = value;
+    _save();
+  }
   String get projectType => _projectType;
   int get rooms => _rooms;
   int get floors => _floors;
@@ -395,6 +411,17 @@ class AppState extends ChangeNotifier {
     _completedChapters.addAll(_safeStringList(prefs, 'completed'));
     _bookmarks.addAll(_safeStringList(prefs, 'bookmarks'));
     _lastReadChapter = prefs.getString('lastRead');
+    final scrollJson = prefs.getString('chapterScroll');
+    if (scrollJson != null && scrollJson.isNotEmpty) {
+      try {
+        final map = jsonDecode(scrollJson) as Map<String, dynamic>;
+        _chapterScroll
+          ..clear()
+          ..addAll(map.map((k, v) => MapEntry(k, (v as num).toDouble())));
+      } catch (_) {
+        // بيانات تالفة: نتجاهلها ونبدأ من الأول — مفيش فقدان لأي حاجة تانية.
+      }
+    }
     _projectType = prefs.getString('projectType') ?? '';
     final rawRooms = prefs.getInt('rooms');
     _rooms = (rawRooms == null || rawRooms < 1 || rawRooms > 50) ? 3 : rawRooms;
@@ -589,6 +616,10 @@ class AppState extends ChangeNotifier {
     if (_lastReadChapter != null) {
       final last = _lastReadChapter!;
       await _put(() => prefs.setString('lastRead', last), 'lastRead');
+    }
+    if (_chapterScroll.isNotEmpty) {
+      final json = jsonEncode(_chapterScroll);
+      await _put(() => prefs.setString('chapterScroll', json), 'chapterScroll');
     }
     await _put(() => prefs.setString('projectType', _projectType), 'projectType');
     await _put(() => prefs.setInt('rooms', _rooms), 'rooms');

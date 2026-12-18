@@ -244,6 +244,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
       ];
 
+  /// إنهاء التعريف والانتقال للتطبيق — مشترك بين «ابدأ» و«تخطي».
+  void _finish() {
+    widget.state.finishOnboarding();
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => Shell(state: widget.state),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -256,6 +266,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: SafeArea(
         child: Column(
           children: <Widget>[
+            // تعديل 19/12/2026 (عيب 13): الشاشة التعريفية كانت من غير
+            // «رجوع» ولا «تخطي» ظاهر — السحب الأفقي بس. دلوقتي فيه
+            // زرارين واضحين فوق: رجوع (من الشاشة التانية) وتخطي (دائماً).
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: Row(
+                children: <Widget>[
+                  if (_page > 0)
+                    TextButton.icon(
+                      onPressed: () => _controller.previousPage(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                      ),
+                      icon: const Icon(Icons.chevron_right, size: 20),
+                      label: const Text('رجوع'),
+                    ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: _finish,
+                    child: const Text('تخطي'),
+                  ),
+                ],
+              ),
+            ),
             Expanded(
               child: PageView.builder(
                 controller: _controller,
@@ -308,6 +342,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
             ),
             Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'اسحب لليسار للشاشة اللي بعدها، أو دوس «التالي»',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            Padding(
               padding: const EdgeInsets.all(24),
               child: SizedBox(
                 width: double.infinity,
@@ -319,12 +360,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         curve: Curves.easeOutCubic,
                       );
                     } else {
-                      widget.state.finishOnboarding();
-                      Navigator.of(context).pushReplacement(
-                        MaterialPageRoute<void>(
-                          builder: (_) => Shell(state: widget.state),
-                        ),
-                      );
+                      _finish();
                     }
                   },
                   child: Text(_page < _slides.length - 1 ? 'التالي' : 'ابدأ'),

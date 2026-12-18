@@ -51,6 +51,7 @@ class ReferencesPage extends StatefulWidget {
     this.embedded = false,
     this.state,
     this.initialSection,
+    this.initialGlossaryTerm,
   });
   final bool embedded;
   final AppState? state;
@@ -58,13 +59,18 @@ class ReferencesPage extends StatefulWidget {
   /// قسم يُفتح عليه الصفحة مباشرة (من البحث الموحد).
   final String? initialSection;
 
+  /// مصطلح مسرد يُفتح عليه البحث مباشرة (من نتيجة البحث الموحد)
+  /// — 19/12/2026 (عيب 12): قبل كده كان بيفتح قسم «الميدان» والمصطلح
+  /// نفسه مايبانش.
+  final String? initialGlossaryTerm;
+
   @override
   State<ReferencesPage> createState() => _ReferencesPageState();
 }
 
 class _ReferencesPageState extends State<ReferencesPage> {
   Map<String, dynamic>? _refs;
-  String _glossaryQuery = '';
+  late String _glossaryQuery = widget.initialGlossaryTerm ?? '';
   final ScrollController _scroll = ScrollController();
   final Map<String, GlobalKey> _sectionKeys = <String, GlobalKey>{};
   String _activeSection = 'field';

@@ -129,10 +129,17 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
-  void _openReferences(String section) {
+  void _openReferences(String section, {String? glossaryTerm}) {
     _push(Scaffold(
-      appBar: const BrandAppBar(showBack: true, title: 'المراجع'),
-      body: ReferencesPage(state: widget.state, initialSection: section),
+      appBar: BrandAppBar(
+        showBack: true,
+        title: glossaryTerm == null ? 'المراجع' : 'المراجع · $glossaryTerm',
+      ),
+      body: ReferencesPage(
+        state: widget.state,
+        initialSection: section,
+        initialGlossaryTerm: glossaryTerm,
+      ),
     ));
   }
 
@@ -219,7 +226,7 @@ class _SearchPageState extends State<SearchPage> {
             'مصطلح · ${term.$2}',
             Icons.translate,
             TileTone.green,
-            () => _openReferences('glossary'),
+            () => _openReferences('glossary', glossaryTerm: term.$1),
           ));
         }
       }
