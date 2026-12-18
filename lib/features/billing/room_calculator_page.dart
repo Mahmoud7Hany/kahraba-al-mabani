@@ -633,7 +633,7 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
         TextField(
           controller: _customerController,
           decoration: const InputDecoration(
-            labelText: 'اسم الزبون',
+            labelText: 'اسم العميل',
             border: OutlineInputBorder(),
           ),
           onChanged: (_) => _saveMeta(),

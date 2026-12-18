@@ -20,6 +20,7 @@ import 'client_detail_page.dart';
 import 'payment_sheet.dart';
 import 'reports_page.dart';
 import '../../app/ui.dart';
+import '../../core/counts.dart';
 
 /// أول 10 حروف من نص تاريخ (yyyy-MM-dd) بلا ما ترمي لو النص أقصر.
 String _firstTen(String value) =>
@@ -68,14 +69,14 @@ class _AccountsPageState extends State<AccountsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('استعادة نسخة احتياطية'),
+        title: const Text('دمج نسخة احتياطية (بتضيف الناقص بس)'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               const Text(
-                'الصق نص النسخة الاحتياطية (JSON). الاستيراد دمج آمن: '
+                'الصق نص النسخة الاحتياطية. الدمج آمن: '
                 'تُضاف العناصر غير الموجودة فقط، ولا يُمسح أي عنصر حالي.',
               ),
               const SizedBox(height: 12),
@@ -97,7 +98,7 @@ class _AccountsPageState extends State<AccountsPage> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('استعادة'),
+            child: const Text('دمج'),
           ),
         ],
       ),
@@ -279,7 +280,7 @@ class _AccountsPageState extends State<AccountsPage> {
                 child: OutlinedButton.icon(
                   onPressed: _importBackup,
                   icon: const Icon(Icons.restore),
-                  label: const Text('استعادة نسخة'),
+                  label: const Text('دمج نسخة'),
                 ),
               ),
             ],
@@ -315,7 +316,7 @@ class _AccountsPageState extends State<AccountsPage> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'متأخر: مرّ أكثر من 30 يوماً على شغلانة لم يُستكمل دفعها (قاعدة التطبيق).',
+            'متأخر: بقاله أكتر من 30 يوم وفيه فلوس لسه متحصّلتش.',
             style: TextStyle(fontSize: 12),
           ),
           const SizedBox(height: 8),
@@ -453,7 +454,7 @@ class _TrashPageState extends State<TrashPage> {
                     title: Text(label),
                     subtitle: Text(
                       'حُذف في ${formatDateIso(_firstTen(entry.deletedAt))} — '
-                      'يتبقى $daysLeft يوم للاستعادة',
+                      'يتبقى ${daysPhrase(daysLeft)} للاستعادة',
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,

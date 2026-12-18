@@ -357,9 +357,12 @@ void main() {
     ));
     await tester.tap(find.text('افتح'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('10 عنصر بيتيم'), findsOneWidget);
-    expect(find.textContaining('1 شغلانة'), findsOneWidget);
-    expect(find.textContaining('4 كشف خامات'), findsOneWidget);
+    expect(find.textContaining('10 عناصر يتيمة'), findsOneWidget);
+    // الصيغة بقت بقاعدة العد العربي (counts.dart): 1 مفرد، 2 مثنى، 3-10 جمع.
+    expect(find.textContaining('شغلانة واحدة'), findsOneWidget);
+    expect(find.textContaining('دفعتين'), findsOneWidget);
+    expect(find.textContaining('3 فواتير'), findsOneWidget);
+    expect(find.textContaining('4 كشوف خامات'), findsOneWidget);
     await tester.tap(find.text('نضّفهم'));
     await tester.pumpAndSettle();
     expect(choice, true);

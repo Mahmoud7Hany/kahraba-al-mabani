@@ -16,6 +16,7 @@ import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/training.dart';
 import '../../app/ui.dart';
+import '../../core/counts.dart';
 
 /// صفحة قائمة التدريب.
 class TrainingPage extends StatelessWidget {
@@ -79,7 +80,7 @@ class TrainingPage extends StatelessWidget {
               leading: const Icon(Icons.quiz, color: AppColors.amber),
               title: const Text('أسئلة برسوم التوصيل'),
               subtitle: Text(
-                '${trainingQuiz.length} أسئلة — ${state.trainingScore('quiz') == null ? 'لم تُحل بعد' : 'أفضل نتيجة: ${state.trainingScore('quiz')!.toStringAsFixed(0)}%'}',
+                '${questionsPhrase(trainingQuiz.length)} — ${state.trainingScore('quiz') == null ? 'لم تُحل بعد' : 'أفضل نتيجة: ${state.trainingScore('quiz')!.toStringAsFixed(0)}%'}',
               ),
               trailing: const TrailingChevron(size: 16),
               onTap: () => Navigator.of(context).push(

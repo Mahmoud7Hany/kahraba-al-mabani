@@ -23,6 +23,7 @@ import 'invoices_page.dart';
 import 'payment_sheet.dart';
 import 'room_calculator_page.dart';
 import '../../app/ui.dart';
+import '../../core/counts.dart';
 
 /// معالج فاتورة جديدة. [initialKind] إما 'points' أو 'items'.
 class InvoiceWizardPage extends StatefulWidget {
@@ -117,7 +118,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
     if (!_jobDescEdited) {
       _jobDescController.text = _kind == 'points'
           ? 'فاتورة نقاط — $_roomsCount غرفة، $_pointsCount نقطة'
-          : 'فاتورة بنود — ${_itemLines.length} بند';
+          : 'فاتورة بنود — ${linesPhrase(_itemLines.length)}';
     }
   }
 

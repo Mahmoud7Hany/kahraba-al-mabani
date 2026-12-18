@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 import '../core/backup.dart';
 import '../core/brand.dart';
+import '../core/counts.dart';
 
 /// مساعدات ألوان التصميم (فاتح/ليلي) في مكان واحد.
 class Ui {
@@ -762,12 +763,12 @@ Future<bool?> askPruneOrphans(BuildContext context, BackupOrphans orphans) =>
         title: const Text('في عناصر يتيمة في الملف'),
         content: SingleChildScrollView(
           child: Text(
-            'فيه ${orphans.total} عنصر بيتيم — بيشاور على عميل أو '
+            'فيه ${countPhrase(orphans.total, one: 'عنصر بيتيم واحد', two: 'عنصرين بيتيم', few: 'عناصر يتيمة', many: 'عنصر بيتيم')} — بيشاور على عميل أو '
             'شغلانة مش موجودة في نفس الملف:\n'
-            '· ${orphans.jobs} شغلانة\n'
-            '· ${orphans.payments} دفعة\n'
-            '· ${orphans.invoices} فاتورة\n'
-            '· ${orphans.materials} كشف خامات\n\n'
+            '· ${jobsPhrase(orphans.jobs)}\n'
+            '· ${paymentsPhrase(orphans.payments)}\n'
+            '· ${invoicesPhrase(orphans.invoices)}\n'
+            '· ${materialsPhrase(orphans.materials)}\n\n'
             'لو نضفتهم: العنصر اللي عميله مش موجود بيتشال، واللي '
             'شغلانته بس هي المش موجودة يفضل من غير ربط، ومفيش مبلغ '
             'بيتشال إلا لو مفيش له صاحب خالص.',

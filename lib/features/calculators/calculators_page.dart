@@ -19,6 +19,7 @@ import '../laws/laws_page.dart';
 import '../billing/billing_page.dart';
 import '../billing/room_calculator_page.dart';
 import '../../app/ui.dart';
+import '../../core/counts.dart';
 
 /// أيقونة لكل حاسبة — تعديل 18/12/2026 (إصلاح عيب): كل الـ15 كانوا
 /// بنفس أيقونة الحاسبة فمفيش أي تمييز بينهم في الشبكة.
@@ -134,7 +135,7 @@ class _CalculatorsPageState extends State<CalculatorsPage> {
       (
         Icons.handyman,
         'حاسبة المصنعية',
-        'تكلفة الشغل والاتفاق مع الزبون',
+        'تكلفة الشغل والاتفاق مع العميل',
         () => _push(BillingPage(state: widget.state)),
       ),
     ].where((r) => _query.isEmpty || r.$2.contains(_query) || r.$3.contains(_query)).toList();
@@ -144,7 +145,7 @@ class _CalculatorsPageState extends State<CalculatorsPage> {
       children: <Widget>[
         SearchBox(
           controller: _searchCtrl,
-          hint: 'ابحث في ${allCalculators.length} حاسبة...',
+          hint: 'ابحث في ${allCalculators.length} حاسبة…',
           onChanged: (v) => setState(() => _query = v.trim()),
         ),
         const SizedBox(height: 12),
@@ -223,7 +224,7 @@ class _CalculatorsPageState extends State<CalculatorsPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'مشروعك: ${projectTypes.firstWhere((p) => p.id == widget.state.projectType, orElse: () => projectTypes.first).title} — ${widget.state.rooms} غرف. المقايسة بتقترح نقط مشروعك تلقائياً.',
+                    'مشروعك: ${projectTypes.firstWhere((p) => p.id == widget.state.projectType, orElse: () => projectTypes.first).title} — ${roomsPhrase(widget.state.rooms)}. المقايسة بتقترح نقط مشروعك تلقائياً.',
                     style: const TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 12,
@@ -475,6 +476,21 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       <String, TextEditingController>{};
   final Map<String, double> _selectValues = <String, double>{};
   CalcResult? _result;
+
+  /// رمز العملة من الإعدادات: الحاسبات بتكتب «جنيه» جوه نصوصها الثابتة،
+  /// فبنبدّله برمز المستخدم عشان الليبلات والأرقام تتبعه (19/12/2026).
+  String _money(String text) {
+    final symbol = widget.state?.currencySymbol ?? 'جنيه';
+    if (symbol.isEmpty || symbol == 'جنيه') return text;
+    return text.replaceAll('جنيه', symbol);
+  }
+
+  /// نفس التبديل على نتيجة الحساب كاملة.
+  CalcResult _moneyResult(CalcResult r) => CalcResult(
+        lines: r.lines.map(_money).toList(),
+        steps: r.steps.map(_money).toList(),
+        warning: r.warning == null ? null : _money(r.warning!),
+      );
   String? _error;
   bool _understood = false;
 
@@ -556,7 +572,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     }
     setState(() {
       _error = null;
-      _result = widget.def.compute(values);
+      _result = _moneyResult(widget.def.compute(values));
     });
     // حفظ المدخلات أول بأول — لا تضيع لو التطبيق اتقفل.
     widget.state?.saveCalcInputs(widget.def.id, values);
@@ -604,7 +620,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                           builder: (_) => LawsPage(state: widget.state),
                         ),
                       ),
-                      child: const Text('شرح القانون كاملاً (إيه/امتى/ازاي)'),
+                      child: const Text('شرح القانون كاملاً (إيه/امتى/إزاي)'),
                     ),
                   ],
                 ),
@@ -631,7 +647,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 child: DropdownButtonFormField<double>(
                   value: _selectValues[field.key],
                   decoration: InputDecoration(
-                    labelText: field.label,
+                    labelText: _money(field.label),
                     border: const OutlineInputBorder(),
                   ),
                   items: field.options!
@@ -654,7 +670,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 keyboardType: TextInputType.number,
                 onChanged: (_) => _invalidateResult(),
                 decoration: InputDecoration(
-                  labelText: field.label,
+                  labelText: _money(field.label),
                   suffixText: field.unit,
                   border: const OutlineInputBorder(),
                 ),

@@ -494,7 +494,7 @@ class _SearchPageState extends State<SearchPage> {
         ),
         (
           'حاسبة المقايسة',
-          'الحاسبات › المقايسة و BOQ',
+          'الحاسبات › المقايسة',
           Icons.request_quote_outlined,
           _openCalculators
         ),

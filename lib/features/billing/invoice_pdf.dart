@@ -164,11 +164,11 @@ pw.Widget _totalsBlock(
       ],
     );
 
-pw.Widget _pdfFooter(pw.Font regular) => pw.Column(
+pw.Widget _pdfFooter(pw.Font regular, String symbol) => pw.Column(
       children: <pw.Widget>[
         pw.SizedBox(height: 16),
         pw.Text(
-          'الأسعار بالجنيه المصري — $indicativeNote',
+          'الأسعار بـ$symbol — $indicativeNote',
           style: pw.TextStyle(font: regular, fontSize: 10),
         ),
         pw.Text(
@@ -224,7 +224,7 @@ Future<Uint8List> buildCalculatorInvoicePdf({
           '${mode == PricingMode.old ? ' (متوسط القديم والحالي، والبنود الجديدة بالسعر الحالي)' : ' (السعر الحالي)'}',
       meta: <String>[
         'الكهربائي: ${electricianName.isEmpty ? '—' : electricianName}',
-        'الزبون: ${customerName.isEmpty ? '—' : customerName}',
+        'العميل: ${customerName.isEmpty ? '—' : customerName}',
         'التاريخ: ${formatDateIso(date)}',
       ],
       logoBytes: logoBytes,
@@ -243,7 +243,7 @@ Future<Uint8List> buildCalculatorInvoicePdf({
         ),
       ]),
     ],
-    _pdfFooter(regular),
+    _pdfFooter(regular, currencySymbol),
   ]);
 }
 
@@ -297,7 +297,7 @@ Future<Uint8List> buildInvoiceDocumentPdf({
         ('المتبقي', formatMoney(remaining, symbol: currencySymbol), true),
       ],
     ]),
-    _pdfFooter(regular),
+    _pdfFooter(regular, currencySymbol),
   ]);
 }
 
@@ -347,7 +347,7 @@ Future<Uint8List> buildJobInvoicePdf({
       ('المستلم', formatMoney(received, symbol: currencySymbol), false),
       ('المتبقي', formatMoney(remaining, symbol: currencySymbol), true),
     ]),
-    _pdfFooter(regular),
+    _pdfFooter(regular, currencySymbol),
   ]);
 }
 
@@ -460,12 +460,12 @@ Future<Uint8List> buildClientInvoicePdf({
     ('المتبقي على العميل', formatMoney(remaining, symbol: currencySymbol),
         true),
   ]));
-  body.add(_pdfFooter(regular));
+  body.add(_pdfFooter(regular, currencySymbol));
   return _buildDoc(regular, bold, body);
 }
 
 /// كشف خامات PDF: بيانات العميل والخامات (بالأسعار في وضع
-/// «أنا هجيبها»، وبلا أسعار في وضع «الزبون هيشتريها»).
+/// «أنا هجيبها»، وبلا أسعار في وضع «العميل هيشتريها»).
 Future<Uint8List> buildMaterialsListPdf({
   required String electricianName,
   required MaterialsList list,
@@ -555,7 +555,7 @@ Future<Uint8List> buildMaterialsListPdf({
       );
     }
   }
-  body.add(_pdfFooter(regular));
+  body.add(_pdfFooter(regular, currencySymbol));
   return _buildDoc(regular, bold, body);
 }
 
@@ -682,7 +682,7 @@ String buildJobInvoiceText({
     ..add('المتفق عليه: ${formatMoney(job.agreedPrice, symbol: currencySymbol)}')
     ..add('المستلم: ${formatMoney(received, symbol: currencySymbol)}')
     ..add('المتبقي: ${formatMoney(remaining, symbol: currencySymbol)}')
-    ..add('الأسعار بالجنيه المصري — $indicativeNote');
+    ..add('الأسعار بـ$currencySymbol — $indicativeNote');
   return lines.join('\n');
 }
 

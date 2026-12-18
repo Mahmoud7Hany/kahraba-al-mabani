@@ -21,6 +21,7 @@ import '../../app/ui.dart';
 import '../../core/app_version.dart';
 import '../../core/backup.dart';
 import '../../core/web_file.dart';
+import '../../core/counts.dart';
 
 /// صفحة الإعدادات.
 class SettingsPage extends StatefulWidget {
@@ -411,7 +412,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('استعادة نسخة احتياطية؟'),
+        title: const Text('استعادة كاملة؟ هتستبدل كل البيانات الحالية'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -424,12 +425,12 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 12),
               Text(
                 'محتوى الملف:\n'
-                '· ${data.clients.length} عميل، ${data.jobs.length} شغلانة، '
-                '${data.payments.length} دفعة\n'
-                '· ${data.invoices.length} فاتورة، '
-                '${data.materials.length} كشف خامات\n'
-                '· حاسب الغرف: ${data.calcRooms.length} غرفة، '
-                '${data.calcItems.length} بند\n'
+                '· ${clientsPhrase(data.clients.length)}، ${jobsPhrase(data.jobs.length)}، '
+                '${paymentsPhrase(data.payments.length)}\n'
+                '· ${invoicesPhrase(data.invoices.length)}، '
+                '${materialsPhrase(data.materials.length)}\n'
+                '· حاسب الغرف: ${roomsPhrase(data.calcRooms.length)}، '
+                '${linesPhrase(data.calcItems.length)}\n'
                 '· التقدم والعلامات والإعدادات ستُستبدل أيضاً',
               ),
               const SizedBox(height: 12),
@@ -446,7 +447,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('استعادة'),
+            child: const Text('استعادة واستبدال'),
           ),
         ],
       ),
@@ -458,9 +459,9 @@ class _SettingsPageState extends State<SettingsPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'تمت الاستعادة: ${data.clients.length} عميل، '
-          '${data.invoices.length} فاتورة، '
-          '${data.payments.length} دفعة — كل البيانات رجعت',
+          'تمت الاستعادة: ${clientsPhrase(data.clients.length)}، '
+          '${invoicesPhrase(data.invoices.length)}، '
+          '${paymentsPhrase(data.payments.length)} — كل البيانات رجعت',
         ),
       ),
     );
@@ -649,7 +650,7 @@ class _SettingsPageState extends State<SettingsPage> {
               _dataRow(
                 icon: Icons.backup,
                 tone: TileTone.blue,
-                title: 'حفظ نسخة احتياطية كاملة',
+                title: 'نسخة كاملة (كل البيانات)',
                 subtitle:
                     'ينزّل ملفاً واحداً فيه كل شيء — العملاء والفواتير '
                     'والحاسب والإعدادات والتقدم'
@@ -660,7 +661,7 @@ class _SettingsPageState extends State<SettingsPage> {
               _dataRow(
                 icon: Icons.restore,
                 tone: TileTone.blue,
-                title: 'استعادة من ملف',
+                title: 'استعادة كاملة (بتستبدل كل حاجة)',
                 subtitle:
                     'يرجّع كل شيء من ملف نسخة احتياطية — يستبدل البيانات '
                     'الحالية بعد تأكيدك، والملف الغلط لا يغيّر شيئاً',
@@ -718,8 +719,8 @@ class _SettingsPageState extends State<SettingsPage> {
               _dataRow(
                 icon: Icons.backup_outlined,
                 tone: TileTone.blue,
-                title: 'نسخ احتياطي (تصدير التقدم)',
-                subtitle: 'ينسخ التقدم والعلامات كـ JSON',
+                title: 'نسخة التقدم والعلامات (ملف نصي)',
+                subtitle: 'ينسخ التقدم والعلامات كملف نصي',
                 onTap: () {
                   final data = jsonEncode(<String, dynamic>{
                     'completed': state.completedChapters.toList(),
@@ -904,7 +905,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
               const SizedBox(height: 8),
               Text(
-                'ملاحظة: التطبيق يعمل كصفحة ويب (PWA) والنسخة الحية واحدة للجميع؛ '
+                'ملاحظة: التطبيق شغال من المتصفح (وتقدر تثبّته على شاشة الموبايل من قائمة المتصفح)، والنسخة الحية واحدة للجميع؛ '
                 'لا يوجد رجوع لإصدار سابق من داخل التطبيق.',
                 style: TextStyle(
                   fontFamily: 'Cairo',
@@ -966,7 +967,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     Text(
                       'التطبيق تعليمي، والتنفيذ الفعلي مسؤولية الفني والمهندس، '
                       'وأعمال الكهرباء خطر على الحياة. كل نتيجة حاسبة استرشادية، '
-                      'وكل سعر بتاريخه ومكتوب عليه "استرشادي".',
+                      'وكل سعر بتاريخه ومكتوب عليه «استرشادي».',
                       style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 11.5,
@@ -1019,7 +1020,7 @@ class _PasteJsonDialogState extends State<_PasteJsonDialog> {
         controller: _controller,
         maxLines: 6,
         decoration: const InputDecoration(
-          labelText: 'نص التقدم (JSON)',
+          labelText: 'نص التقدم',
           border: OutlineInputBorder(),
         ),
       ),

@@ -353,7 +353,7 @@ class _NewClientDialogState extends State<_NewClientDialog> {
             TextField(
               controller: _nameController,
               decoration: const InputDecoration(
-                labelText: 'اسم العميل *',
+                labelText: 'اسم العميل (مطلوب)',
                 border: OutlineInputBorder(),
               ),
             ),

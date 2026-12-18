@@ -6,7 +6,7 @@
 
 // laws_page.dart — قوانين الكهرباء بشرح بسيط
 // في الأعلى قائمة تشرح كل قانون: الحسبة (المعادلة)، وامتى تستخدمه،
-// وازاي تستخدمه بالترتيب، ومثال بسيط بأرقام حقيقية — وبطاقة لكل
+// وإزاي تستخدمه بالترتيب، ومثال بسيط بأرقام حقيقية — وبطاقة لكل
 // قانون مع زرار «جرّب الحاسبة» يفتح الحاسبة بالقيم الجاهزة.
 import 'package:flutter/material.dart';
 import '../../app/app_state.dart';
@@ -35,7 +35,7 @@ class LawsPage extends StatelessWidget {
             color: AppColors.infoBg(context),
             child: const ListTile(
               leading: Icon(Icons.menu_book, color: AppColors.primary),
-              title: Text('كل قانون: إيه؟ امتى؟ ازاي؟ مثال؟'),
+              title: Text('كل قانون: إيه؟ امتى؟ إزاي؟ مثال؟'),
               subtitle: Text(
                 'شرح بسيط لكل قانون مستخدم في الحاسبات، مع مثال بأرقام حقيقية وزرار يفتح الحاسبة بالقيم الجاهزة',
               ),
@@ -98,7 +98,7 @@ class _LawCard extends StatelessWidget {
             _LawSection(title: 'إيه هو؟', text: law.what),
             _LawSection(title: 'امتى تستخدمه؟', text: law.when),
             const Text(
-              'ازاي تستخدمه؟',
+              'إزاي تستخدمه؟',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),

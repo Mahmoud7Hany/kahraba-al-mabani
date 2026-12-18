@@ -10,17 +10,26 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
 
-/// مرجع فصل داخل المجلد (العنوان والترتيب فقط).
+/// مرجع فصل داخل المجلد (العنوان والترتيب ومدة القراءة).
 class ChapterRef {
-  ChapterRef({required this.id, required this.order, required this.title});
+  ChapterRef({
+    required this.id,
+    required this.order,
+    required this.title,
+    this.readingMinutes = 0,
+  });
   factory ChapterRef.fromJson(Map<String, dynamic> json) => ChapterRef(
         id: json['id'] as String,
         order: (json['order'] as num).toInt(),
         title: json['title'] as String,
+        readingMinutes: (json['readingMinutes'] as num?)?.toInt() ?? 0,
       );
   final String id;
   final int order;
   final String title;
+
+  /// مدة قراءة الفصل بالدقايق — بتتجمع في كارت المجلد بدل التخمين.
+  final int readingMinutes;
 }
 
 /// مجلد (جزء) من الموسوعة.

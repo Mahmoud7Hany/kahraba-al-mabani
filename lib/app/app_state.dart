@@ -9,7 +9,7 @@
 // عند أي تغيير، ويعيد تحميلها عند التشغيل قبل أول شاشة، بحيث
 // لا يضيع أي إدخال لو التطبيق اتقفل واتفتح: الوضع الغامق، وحجم
 // الخط، واختيارات معالج التأسيس، ومدخلات الحاسبات، وحاسبة النقط
-// وبيانات محاسبة الزبون، وخطط الشغل، والتقدم والعلامات والملاحظات،
+// وبيانات محاسبة العميل، وخطط الشغل، والتقدم والعلامات والملاحظات،
 // ونتائج الاختبارات والتدريب، والإعدادات.
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -68,7 +68,7 @@ class AppState extends ChangeNotifier {
   final Map<String, int> _pointCounts = <String, int>{};
   final Map<String, double> _pointPrices = <String, double>{};
 
-  // --- نموذج محاسبة الزبون (خامات/إضافات/دفعة/اسم الزبون...) ---
+  // --- نموذج محاسبة العميل (خامات/إضافات/دفعة/اسم العميل...) ---
   Map<String, dynamic> _billingForm = <String, dynamic>{};
 
   // --- حاسب الغرف (المرحلة 2): البنود والغرف ونظام التسعير وبيانات الفاتورة ---
@@ -99,7 +99,7 @@ class AppState extends ChangeNotifier {
   String _invoiceTitle = 'فاتورة أعمال كهرباء';
   String _professionalName = 'محمود';
   String _professionalPhone = '';
-  String _currencySymbol = 'ج.م';
+  String _currencySymbol = 'جنيه';
   bool _showLogoOnInvoice = true;
   String? _invoiceLogoBase64;
 
@@ -386,7 +386,7 @@ class AppState extends ChangeNotifier {
     _invoiceTitle = 'فاتورة أعمال كهرباء';
     _professionalName = 'محمود';
     _professionalPhone = '';
-    _currencySymbol = 'ج.م';
+    _currencySymbol = 'جنيه';
     _showLogoOnInvoice = true;
     _invoiceLogoBase64 = null;
     _trainingScores.clear();
@@ -482,7 +482,7 @@ class AppState extends ChangeNotifier {
         prefs.getString('invoiceTitle') ?? 'فاتورة أعمال كهرباء';
     _professionalName = prefs.getString('professionalName') ?? 'محمود';
     _professionalPhone = prefs.getString('professionalPhone') ?? '';
-    _currencySymbol = prefs.getString('currencySymbol') ?? 'ج.م';
+    _currencySymbol = prefs.getString('currencySymbol') ?? 'جنيه';
     _showLogoOnInvoice = prefs.getBool('showLogoOnInvoice') ?? true;
     _invoiceLogoBase64 = prefs.getString('invoiceLogoBase64');
     // مسح نهائي للمحذوفات التي تجاوزت 30 يوماً في الأرشيف.
@@ -1072,7 +1072,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// نموذج محاسبة الزبون (خامات/إضافات/دفعة/بيانات الزبون).
+  /// نموذج محاسبة العميل (خامات/إضافات/دفعة/بيانات العميل).
   void saveBillingForm(Map<String, dynamic> form) {
     _billingForm = Map<String, dynamic>.from(form);
     _save();
@@ -1248,7 +1248,7 @@ class AppState extends ChangeNotifier {
     _accountPayments.removeWhere((p) => p.clientId == id);
     _invoices.removeWhere((i) => i.clientId == id);
     _materialsLists.removeWhere((m) => m.clientId == id);
-    _logChange(id, 'تم حذف العميل «${client.name}» (نُقل للأرشيف)');
+    _logChange(id, 'تم حذف العميل «${client.name}» — راح لأرشيف المحذوفات');
     _save();
     notifyListeners();
   }
@@ -1256,7 +1256,7 @@ class AppState extends ChangeNotifier {
   void addClientJob(ClientJob job) {
     _accountJobs.insert(0, job);
     _logChange(
-        job.clientId, 'شغلانة جديدة: ${job.description} — متفق ${formatMoney(job.agreedPrice)}');
+        job.clientId, 'شغلانة جديدة: ${job.description} — متفق ${formatMoney(job.agreedPrice, symbol: _currencySymbol)}');
     _save();
     notifyListeners();
   }
@@ -1302,7 +1302,7 @@ class AppState extends ChangeNotifier {
             : p)
         .toList();
     _logChange(job.clientId,
-        'تم حذف شغلانة «${job.description}» (نُقلت للأرشيف)');
+        'تم حذف شغلانة «${job.description}» — راحت لأرشيف المحذوفات');
     _save();
     notifyListeners();
   }
@@ -1324,7 +1324,7 @@ class AppState extends ChangeNotifier {
       ..addAll(lines);
     job.linkedAt = todayIso();
     _logChange(job.clientId,
-        'رُبطت شغلانة «${job.description}» بتقدير الحاسب: $points نقطة — ${formatMoney(total)}');
+        'رُبطت شغلانة «${job.description}» بتقدير الحاسب: $points نقطة — ${formatMoney(total, symbol: _currencySymbol)}');
     _save();
     notifyListeners();
   }
@@ -1332,7 +1332,7 @@ class AppState extends ChangeNotifier {
   void addAccountPayment(AccountPayment payment) {
     _accountPayments.insert(0, payment);
     _logChange(payment.clientId,
-        'دفعة مستلمة: ${formatMoney(payment.amount)} (${payment.method.title}) — ${formatDateIso(payment.date)}');
+        'دفعة مستلمة: ${formatMoney(payment.amount, symbol: _currencySymbol)} (${payment.method.title}) — ${formatDateIso(payment.date)}');
     _save();
     notifyListeners();
   }
@@ -1344,7 +1344,7 @@ class AppState extends ChangeNotifier {
     final payment = _accountPayments[index];
     _accountPayments.removeAt(index);
     _logChange(payment.clientId,
-        'تم حذف دفعة ${formatMoney(payment.amount)} بتاريخ ${formatDateIso(payment.date)}');
+        'تم حذف دفعة ${formatMoney(payment.amount, symbol: _currencySymbol)} بتاريخ ${formatDateIso(payment.date)}');
     _save();
     notifyListeners();
   }
@@ -1706,7 +1706,7 @@ class AppState extends ChangeNotifier {
     _materialsLists.insert(0, list);
     if (list.clientId != null && list.isSupplier) {
       _logChange(list.clientId!,
-          'كشف خامات على الحساب: ${formatMoney(list.total)}');
+          'كشف خامات على الحساب: ${formatMoney(list.total, symbol: _currencySymbol)}');
     }
     _save();
     notifyListeners();
@@ -1730,7 +1730,7 @@ class AppState extends ChangeNotifier {
     _materialsLists.removeAt(index);
     if (list.clientId != null) {
       _logChange(list.clientId!,
-          'تم حذف كشف خامات (${formatMoney(list.total)})');
+          'تم حذف كشف خامات (${formatMoney(list.total, symbol: _currencySymbol)})');
     }
     _save();
     notifyListeners();

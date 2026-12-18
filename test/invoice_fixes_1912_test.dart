@@ -59,7 +59,7 @@ void main() {
         find.widgetWithText(TextFormField, 'العدد').first, '2');
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.widgetWithText(TextFormField, 'سعر الوحدة (ج.م)').first, '250');
+        find.widgetWithText(TextFormField, 'سعر الوحدة (جنيه)').first, '250');
     await tester.pumpAndSettle();
 
     // خطوة 2: المراجعة + إنشاء

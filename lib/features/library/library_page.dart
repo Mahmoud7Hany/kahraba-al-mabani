@@ -146,7 +146,7 @@ class _LibraryPageState extends State<LibraryPage> {
         ),
         const SizedBox(height: 14),
         SearchBox(
-          hint: 'ابحث في ${_volumes.length} مجلدات...',
+          hint: 'ابحث في ${_volumes.length} مجلدات…',
           onChanged: (value) => setState(() => _query = value),
         ),
         const SizedBox(height: 10),
@@ -410,7 +410,7 @@ class VolumePage extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '${chaptersPhrase(volume.chapters.length)} · مدة قراءة تقديرية ${volume.chapters.length * 9} دقيقة',
+                    '${chaptersPhrase(volume.chapters.length)} · مدة قراءة تقديرية ${minutesPhrase(volume.chapters.fold<int>(0, (sum, c) => sum + c.readingMinutes))}',
                     style: const TextStyle(color: Colors.white70),
                   ),
                   const SizedBox(height: 12),

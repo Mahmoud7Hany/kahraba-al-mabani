@@ -127,7 +127,7 @@ void main() {
       // الضغطة توصل للزرار مش للفقرة.
       await tester.tap(find.text('إنشاء الخطة'));
       await tester.pump();
-      expect(find.text('اكتب اسم الزبون الأول'), findsOneWidget);
+      expect(find.text('اكتب اسم العميل الأول'), findsOneWidget);
       expect(find.text('بيانات الشغلانة'), findsOneWidget);
       expect(state.jobs, isEmpty);
       expect(tester.takeException(), isNull);

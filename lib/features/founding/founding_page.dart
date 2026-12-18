@@ -451,7 +451,7 @@ class _FoundingPageState extends State<FoundingPage> {
         'fan' => 'مروحة',
         'ac' => 'تكييف',
         'heater' => 'سخان',
-        'data' => 'داتا',
+        'data' => 'نت (داتا)',
         _ => id,
       };
 }

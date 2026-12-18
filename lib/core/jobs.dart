@@ -6,7 +6,7 @@
 
 // jobs.dart — منطق «بدء شغل جديد» (دوال نقية قابلة للاختبار)
 // المستخدم يختار هيعمل إيه، والتطبيق يعمل له خطة مرتبة يمشي عليها
-// بالترتيب لحد التسليم، زي ما اتفق مع الزبون. الخطة تتحفظ
+// بالترتيب لحد التسليم، زي ما اتفق مع العميل. الخطة تتحفظ
 // (SharedPreferences) عشان يرجع للشغلانة ويكملها.
 // الاتفاق والسعر من قسم المحاسبة يدخلوا في الخطة تلقائياً.
 import 'dart:convert';
@@ -76,16 +76,16 @@ class JobStage {
   final String details;
 }
 
-/// قائمة التسليم النهائية (اختبار وتشغيل وتسليم للزبون).
+/// قائمة التسليم النهائية (اختبار وتشغيل وتسليم للعميل).
 const List<String> handoverChecklist = <String>[
   'اختبار كل دائرة: استمرارية وعزل وجهد',
-  'تشغيل كل الأحمال قدام الزبون',
+  'تشغيل كل الأحمال قدام العميل',
   'اختبار زر القاطع التفاضلي RCD',
   'قياس مقاومة التأريض والتأكد منها',
   'مراجعة تثبيت الوشوش والغطيان',
-  'تسليم مخطط اللوحة وأسماء الدوائر للزبون',
-  'شرح مبسط للزبون: القواطع وإزاي يرجّع قاطع فصل',
-  'توقيع الزبون على الاستلام وتحصيل باقي الحساب',
+  'تسليم مخطط اللوحة وأسماء الدوائر للعميل',
+  'شرح مبسط للعميل: القواطع وإزاي يرجّع قاطع فصل',
+  'توقيع العميل على الاستلام وتحصيل باقي الحساب',
 ];
 
 /// مراحل الشغل بالترتيب حسب نوع الشغلانة.
@@ -96,7 +96,7 @@ List<JobStage> stagesForJob(String type) {
       return const <JobStage>[
         JobStage(
           title: 'معاينة واتفاق',
-          details: 'عاين المكان، واتفق مع الزبون كتابةً على النطاق والسعر والدفعات والمدة.',
+          details: 'عاين المكان، واتفق مع العميل كتابةً على النطاق والسعر والدفعات والمدة.',
         ),
         JobStage(
           title: 'مخطط وأحمال',
@@ -120,7 +120,7 @@ List<JobStage> stagesForJob(String type) {
         ),
         JobStage(
           title: 'اختبار وتسليم',
-          details: 'اختبر كل دائرة وشغّل الأحمال وسلّم للزبون.',
+          details: 'اختبر كل دائرة وشغّل الأحمال وسلّم للعميل.',
         ),
       ];
     case 'finish':
@@ -139,14 +139,14 @@ List<JobStage> stagesForJob(String type) {
         ),
         JobStage(
           title: 'اختبار وتسليم',
-          details: 'اختبر كل نقطة وشغّل الأحمال وسلّم للزبون.',
+          details: 'اختبر كل نقطة وشغّل الأحمال وسلّم للعميل.',
         ),
       ];
     case 'maint':
       return const <JobStage>[
         JobStage(
           title: 'تشخيص العطل',
-          details: 'اسمع شكوى الزبون، وافصل التيار، وحدد مكان العطل بالقياس.',
+          details: 'اسمع شكوى العميل، وافصل التيار، وحدد مكان العطل بالقياس.',
         ),
         JobStage(
           title: 'الإصلاح',
@@ -154,7 +154,7 @@ List<JobStage> stagesForJob(String type) {
         ),
         JobStage(
           title: 'اختبار وتسليم',
-          details: 'اختبر الدائرة وشغّل الحمل وسلّم للزبون واشرح اللي اتعمل.',
+          details: 'اختبر الدائرة وشغّل الحمل وسلّم للعميل واشرح اللي اتعمل.',
         ),
       ];
     case 'panel':
@@ -173,7 +173,7 @@ List<JobStage> stagesForJob(String type) {
         ),
         JobStage(
           title: 'اختبار وتسليم',
-          details: 'اختبر كل قاطع واختبر الـ RCD وسلّم للزبون.',
+          details: 'اختبر كل قاطع واختبر الـ RCD وسلّم للعميل.',
         ),
       ];
     case 'circuits':
@@ -193,7 +193,7 @@ List<JobStage> stagesForJob(String type) {
         ),
         JobStage(
           title: 'اختبار وتسليم',
-          details: 'اختبر الدائرة الجديدة وشغّل حملها وسلّم للزبون.',
+          details: 'اختبر الدائرة الجديدة وشغّل حملها وسلّم للعميل.',
         ),
       ];
   }
@@ -283,14 +283,20 @@ class JobPlan {
       totalPrice == null ? null : (totalPrice! - downPayment).clamp(0, double.infinity);
 
   /// نص السعر للعرض: «X جنيه» أو «غير محدد».
-  String get totalPriceText => totalPrice == null
+  String get totalPriceText => totalPriceTextWith('جنيه');
+
+  /// نص السعر برمز العملة اللي المستخدم اختاره من الإعدادات (19/12/2026).
+  String totalPriceTextWith(String symbol) => totalPrice == null
       ? 'غير محدد'
-      : '${groupDigits(totalPrice!)} جنيه';
+      : '${groupDigits(totalPrice!)} $symbol';
 
   /// نص المتبقي للعرض: «X جنيه» أو «غير محدد».
-  String get remainingText => remaining == null
+  String get remainingText => remainingTextWith('جنيه');
+
+  /// نص المتبقي برمز العملة اللي المستخدم اختاره (19/12/2026).
+  String remainingTextWith(String symbol) => remaining == null
       ? 'غير محدد'
-      : '${groupDigits(remaining!)} جنيه';
+      : '${groupDigits(remaining!)} $symbol';
 
   /// نسبة الإتمام للعرض — تقريب واحد في مكان واحد (round)،
   /// عشان كل الشاشات تكتب نفس الرقم.

@@ -15,6 +15,7 @@ import '../../core/progress.dart';
 import '../../data/content.dart';
 import '../quiz/quiz_page.dart';
 import '../../app/ui.dart';
+import '../../core/counts.dart';
 
 /// صفحة قراءة فصل كامل.
 class ReaderPage extends StatefulWidget {
@@ -126,7 +127,7 @@ class _ReaderPageState extends State<ReaderPage> {
           controller: controller,
           maxLines: 5,
           decoration: const InputDecoration(
-            hintText: 'اكتب ملاحظتك هنا...',
+            hintText: 'اكتب ملاحظتك هنا…',
             border: OutlineInputBorder(),
           ),
         ),
@@ -176,7 +177,7 @@ class _ReaderPageState extends State<ReaderPage> {
               // (ويتحفظ) بدل وضع ليلي محلي كان يخفي النصوص.
               AppBarRoundButton(
                 icon: state.darkMode ? Icons.light_mode : Icons.dark_mode,
-                tooltip: 'الوضع الغامق',
+                tooltip: 'الوضع الليلي',
                 onPressed: () => state.setDarkMode(!state.darkMode),
               ),
               const SizedBox(width: 6),
@@ -219,7 +220,7 @@ class _ReaderPageState extends State<ReaderPage> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'مدة القراءة التقديرية: ${_chapter!.readingMinutes} دقائق',
+                    'مدة القراءة التقديرية: ${minutesPhrase(_chapter!.readingMinutes)}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 16),

@@ -83,7 +83,7 @@ class WiringDiagram {
 const List<WiringDiagram> allDiagrams = <WiringDiagram>[
   WiringDiagram(
     id: 'single-phase',
-    title: 'توزيع أحادي الطور (220 فولت)',
+    title: 'توزيع فاز واحد (220 فولت)',
     desc:
         'من العداد للقاطع الرئيسي، ثم الـ RCD، ثم قواطع الدوائر، ثم الأحمال. الفاز أحمر، والنيوترال أزرق، والأرضي أخضر.',
     boxes: <DiagramBox>[
@@ -159,7 +159,7 @@ const List<WiringDiagram> allDiagrams = <WiringDiagram>[
   ),
   WiringDiagram(
     id: 'socket',
-    title: 'توصيل مأخذ (بريزة)',
+    title: 'توصيل بريزة',
     desc:
         'كل سلك في مكانه: الفاز والنيوترال والأرضي. البريزة من غير أرضي مش آمنة حتى مع وجود RCD.',
     boxes: <DiagramBox>[

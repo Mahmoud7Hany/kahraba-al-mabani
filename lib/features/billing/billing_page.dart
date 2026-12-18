@@ -1,4 +1,4 @@
-// ══ billing_page.dart — محاسبة الزبون وحساب الشغل ══
+// ══ billing_page.dart — محاسبة العميل وحساب الشغل ══
 // بيعمل إيه: تقدير تكلفة الشغل بالنقط، وتسجيله شغلانة في ملف العميل، وحساب النتيجة لحظياً مع الدفعة المقدمة.
 // أهم اللي جواه: BillingPage و_BillingPageState.
 // تعدّل إيه فين: حقول التقدير أو طريقة عرض النتيجة: من هنا؛ أسعار النقط من core/billing.dart.
@@ -7,7 +7,7 @@
 // تعديل 18/12/2026 (إصلاح عيب): التقدير بقى يتسجل شغلانة في ملف العميل
 // (موجود أو جديد) مع رسالة نجاح/خطأ، والنتيجة بتتحسب لحظياً مع الدفعة
 // المقدمة وباقي الحقول بدل ما تستنى tab أو ضغطة الزر.
-// billing_page.dart — محاسبة الزبون وحساب الشغل
+// billing_page.dart — محاسبة العميل وحساب الشغل
 // 1) حاسبة النقط: عدد وسعر لكل نوع، وإجمالي المصنعية.
 // 2) تكلفة الشغل الكاملة: خامات + مصنعية + إضافات، مع دفعة ومتبقي.
 // 3) إزاي تتفق في الشغل: خطوات وبنود اتفاق جاهز ونصائح.
@@ -23,7 +23,7 @@ import '../../core/calculator.dart';
 import '../jobs/jobs_page.dart';
 import '../../app/ui.dart';
 
-/// صفحة محاسبة الزبون.
+/// صفحة محاسبة العميل.
 /// [embedded] = true عندما تكون تبويباً داخل الـ Shell (بلا Scaffold
 /// أو AppBar خاصين بها، لأن الـ Shell يوفرهما) — false عند فتحها
 /// كصفحة مستقلة من الرئيسية أو من أدوات الشغل.
@@ -181,7 +181,7 @@ class _BillingPageState extends State<BillingPage> {
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('اكتب اسم الزبون الأول — التقدير بيتحفظ في ملفه'),
+          content: Text('اكتب اسم العميل الأول — التقدير بيتحفظ في ملفه'),
         ),
       );
       return;
@@ -214,13 +214,13 @@ class _BillingPageState extends State<BillingPage> {
       state.updateClientJob(
         existing,
         changeSummary:
-            'تحديث تقدير محاسبة الزبون: ${formatMoney(cost.total, symbol: state.currencySymbol)}',
+            'تحديث تقدير محاسبة العميل: ${formatMoney(cost.total, symbol: state.currencySymbol)}',
       );
     } else {
       final job = ClientJob(
         id: newCalcId('job'),
         clientId: client.id,
-        description: 'تقدير تكلفة — محاسبة الزبون',
+        description: 'تقدير تكلفة — محاسبة العميل',
         date: todayIso(),
         type: JobType.finishing,
         agreedPrice: cost.total,
@@ -452,7 +452,7 @@ class _BillingPageState extends State<BillingPage> {
           TextField(
             controller: _customerController,
             decoration: const InputDecoration(
-              labelText: 'اسم الزبون (اختياري)',
+              labelText: 'اسم العميل (اختياري)',
               border: OutlineInputBorder(),
             ),
             onChanged: (_) => _recalcLive(),
@@ -525,7 +525,7 @@ class _BillingPageState extends State<BillingPage> {
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const Text(
-                      'الأرقام استرشادية وبتاريخ نوفمبر 2026 — راجع الأسعار الفعلية قبل الاتفاق.',
+                      'الأرقام استرشادية وبتاريخ $priceDate — راجع الأسعار الفعلية قبل الاتفاق.',
                     ),
                   ],
                 ),
@@ -634,7 +634,7 @@ class _BillingPageState extends State<BillingPage> {
       );
     if (widget.embedded) return body;
     return Scaffold(
-      appBar: const BrandAppBar(showBack: true, title: 'محاسبة الزبون وحساب الشغل'),
+      appBar: const BrandAppBar(showBack: true, title: 'محاسبة العميل وحساب الشغل'),
       body: body,
     );
   }

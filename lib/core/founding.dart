@@ -114,7 +114,7 @@ List<FoundingStep> foundingSteps(String type, {bool withEarthing = true}) {
     const FoundingStep(
       title: 'المعاينة ورفع المقاسات',
       details:
-          'عاين المكان على الطبيعة، وارفع المقاسات، وحدد أماكن الأثاث والأجهزة، واتفق مع الزبون على أماكن كل نقطة قبل أي تكسير.',
+          'عاين المكان على الطبيعة، وارفع المقاسات، وحدد أماكن الأثاث والأجهزة، واتفق مع العميل على أماكن كل نقطة قبل أي تكسير.',
     ),
     const FoundingStep(
       title: 'رسم مخطط التوزيع',
@@ -124,7 +124,7 @@ List<FoundingStep> foundingSteps(String type, {bool withEarthing = true}) {
     const FoundingStep(
       title: 'تحديد الأحمال ولوحة التوزيع',
       details:
-          'احسب الأحمال التقريبية (تكييف، سخان، غسالة...)، وحدد حجم اللوحة وعدد القواطع، ولا تنسَ القاطع التفاضلي RCD — وهو حماية إضافية فقط وليس بديلاً عن التأريض.',
+          'احسب الأحمال التقريبية (تكييف، سخان، غسالة…)، وحدد حجم اللوحة وعدد القواطع، وما تنساش القاطع التفاضلي RCD — وهو حماية إضافية فقط وليس بديلاً عن التأريض.',
     ),
   ];
   if (type == 'house' || type == 'villa') {
@@ -199,7 +199,7 @@ List<FoundingStep> foundingSteps(String type, {bool withEarthing = true}) {
     const FoundingStep(
       title: 'التشطيب والتسليم',
       details:
-          'قفّل الوشوش والغطيان، ونظّف المكان، وسلّم الزبون مخطط اللوحة وشرح مبسط لاستخدام القواطع، وخلّي معاه نسخة من الاتفاق.',
+          'قفّل الوشوش والغطيان، ونظّف المكان، وسلّم العميل مخطط اللوحة وشرح مبسط لاستخدام القواطع، وخلّي معاه نسخة من الاتفاق.',
     ),
   ]);
   return steps;
@@ -360,7 +360,7 @@ List<FoundingMaterialItem> foundingMaterials(String type, int rooms, int floors,
       note: 'حسب عدد النقط',
     ),
     FoundingMaterialItem(
-      name: 'بريزة (مأخذ)',
+      name: 'بريزة',
       unit: 'قطعة',
       qty: sockets,
       note: 'حسب عدد النقط',

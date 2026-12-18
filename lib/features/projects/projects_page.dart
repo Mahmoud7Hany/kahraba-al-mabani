@@ -14,6 +14,7 @@ import '../../app/theme.dart';
 import '../../core/projects.dart';
 import '../founding/founding_page.dart';
 import '../../app/ui.dart';
+import '../../core/counts.dart';
 
 /// صفحة قائمة المشاريع المحفوظة.
 class ProjectsPage extends StatelessWidget {
@@ -99,9 +100,9 @@ class _ProjectCard extends StatelessWidget {
   String _detailsLine() {
     final parts = <String>[
       project.typeTitle,
-      '${project.rooms} غرف',
+      roomsPhrase(project.rooms),
     ];
-    if (project.floors > 1) parts.add('${project.floors} أدوار');
+    if (project.floors > 1) parts.add(floorsPhrase(project.floors));
     final d = project.lastModified;
     parts.add('آخر تعديل: ${d.day}/${d.month}/${d.year}');
     return parts.join(' · ');

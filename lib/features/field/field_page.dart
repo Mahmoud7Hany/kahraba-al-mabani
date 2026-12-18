@@ -216,7 +216,7 @@ class FieldPage extends StatelessWidget {
                       color: AppColors.primary),
                   title: Text(rem.title),
                   subtitle: Text(
-                    '${rem.desc}\nكل ${rem.intervalMonths} ${rem.intervalMonths == 1 ? 'شهر' : 'أشهر'}${doneDate == null ? '' : ' · آخر مرة: $doneDate'}${isEarthReminder ? '\nمش مطبق — من غير أرضي' : ''}',
+                    '${rem.desc}\nكل ${rem.intervalMonths} ${rem.intervalMonths == 1 ? 'شهر' : 'أشهر'}${doneDate == null ? '' : ' · آخر مرة: $doneDate'}${isEarthReminder ? '\nمش منفّذ — الخطة من غير تأريض' : ''}',
                   ),
                   isThreeLine: true,
                   trailing: OutlinedButton(

@@ -173,7 +173,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
   // 1 — قانون أوم والقدرة
   CalculatorDef(
     id: 'ohm',
-    title: 'قانون أوم والقدرة',
+    title: 'حاسبة قانون أوم والقدرة',
     category: 'تحميل وحماية',
     // تعديل 18/12/2026: الوصف بقى كلام مفهوم للي خبرته صفر — الصيغة
     // نفسها موجودة جوه شاشة الحاسبة وفي صفحة القوانين.
@@ -209,7 +209,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     desc: 'إجمالي الواط والتيار والاستهلاك الشهري والتكلفة التقديرية',
     fields: const <CalcField>[
       CalcField(key: 'lamp', label: 'عدد اللمبات (60 واط)', def: 10),
-      CalcField(key: 'ac', label: 'عدد التكييفات (1500 واط)', def: 1),
+      CalcField(key: 'ac', label: 'عدد التكييفات (1500 واط تقديري)', def: 1),
       CalcField(key: 'fridge', label: 'عدد الثلاجات (200 واط)', def: 1),
       CalcField(key: 'heater', label: 'عدد السخانات (2000 واط)', def: 1),
       CalcField(key: 'washer', label: 'عدد الغسالات (500 واط)', def: 1),
@@ -254,7 +254,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
           voltage == 220
               ? 'I = P / (V × PF) = ${_fmt(total, 0)} / (220 × $pf) = ${_fmt(current)} أمبير'
               : 'I = P / (√3 × V × PF) = ${_fmt(total, 0)} / (1.73 × 380 × $pf) = ${_fmt(current)} أمبير',
-          'kWh شهري = ${_fmt(total, 0)} × ${v['hours']} × 30 / 1000 = ${_fmt(kwhMonth)}',
+          'كيلوواط ساعة شهرياً = ${_fmt(total, 0)} × ${v['hours']} × 30 / 1000 = ${_fmt(kwhMonth)}',
           'السعر المستخدم ${_fmt(v['price']!)} جنيه للكيلوواط ساعة — السعر استرشادي وبتاريخ اليوم.',
         ],
         warning: _safetyNote,
@@ -264,7 +264,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
   // 3 — اختيار مقطع السلك
   CalculatorDef(
     id: 'wire',
-    title: 'اختيار مقطع السلك',
+    title: 'حاسبة مقطع السلك',
     category: 'أسلاك',
     desc: 'المقطع المقترح بعد معاملات التصحيح وهبوط الجهد',
     fields: const <CalcField>[
@@ -382,7 +382,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
   // 4 — هبوط الجهد
   CalculatorDef(
     id: 'vdrop',
-    title: 'هبوط الجهد',
+    title: 'حاسبة هبوط الجهد',
     category: 'أسلاك',
     desc: 'بيحسب الفولت اللي بتضيعه في الكابل على طول المسار',
     fields: const <CalcField>[
@@ -444,7 +444,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
   // 5 — اختيار القاطع
   CalculatorDef(
     id: 'breaker',
-    title: 'اختيار القاطع',
+    title: 'حاسبة اختيار القاطع',
     category: 'تحميل وحماية',
     desc: 'بيختار أمبيرية القاطع المناسبة للحمل والسلك',
     fields: const <CalcField>[
@@ -533,7 +533,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
   // 6 — اختيار RCD
   CalculatorDef(
     id: 'rcd',
-    title: 'اختيار القاطع التفاضلي RCD',
+    title: 'حاسبة القاطع التفاضلي RCD',
     category: 'تحميل وحماية',
     desc: 'الحساسية والنوع حسب المكان والحمل — مع تنبيه السلامة',
     fields: const <CalcField>[
@@ -561,7 +561,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
         label: 'نوع الحمل',
         options: <(String, double)>[
           ('أحمال عادية', 0),
-          ('انفرتر أو شاحن', 1),
+          ('إنفرتر أو شاحن', 1),
         ],
         def: 0,
       ),
@@ -595,7 +595,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
   // 7 — امتلاء المواسير
   CalculatorDef(
     id: 'conduit',
-    title: 'امتلاء المواسير',
+    title: 'حاسبة امتلاء المواسير',
     category: 'أسلاك',
     desc: 'أصغر ماسورة مناسبة بنسبة امتلاء قصوى 40%',
     fields: const <CalcField>[
@@ -669,7 +669,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
   // 8 — حساب الإنارة (طريقة اللومن)
   CalculatorDef(
     id: 'lighting',
-    title: 'حساب الإنارة (طريقة اللومن)',
+    title: 'حاسبة الإنارة (طريقة اللومن)',
     category: 'إنارة',
     desc: 'اللومن المطلوب وعدد الوحدات حسب نوع المكان',
     fields: const <CalcField>[
@@ -761,6 +761,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
         lines: <String>[
           'سعة البطاريات = ${_fmt(ah)} أمبير ساعة',
           'عدد البطاريات (12 فولت) = $series على التوالي',
+          'لو السعة أكبر من بطارية واحدة: زوّد سلاسل على التوازي بنفس الجهد',
           'تيار الشحن المقترح = ${_fmt(charge)} أمبير',
         ],
         steps: <String>[
@@ -932,7 +933,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
           'مقاومة قضيب واحد = ${_fmt(single)} أوم',
           'المقاومة الكلية = ${_fmt(total)} أوم',
           total <= 10
-              ? 'الهدف 10 أوم متحقق (توصية وممارسة شائعة، مش اشتراط كود)'
+              ? 'الهدف 10 أوم متحقق (توصية وممارسة شائعة، وليست اشتراط كود)'
               : 'فوق 10 أوم — زوّد عدد القضبان أو طولها، والقياس الفعلي هو الحكم',
         ],
         steps: <String>[
@@ -948,7 +949,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
   // 13 — تحسين معامل القدرة
   CalculatorDef(
     id: 'pf',
-    title: 'تحسين معامل القدرة',
+    title: 'حاسبة تحسين معامل القدرة',
     category: 'تحميل وحماية',
     desc: 'بيحسب الكيلوفار المطلوب لتحسين معامل القدرة',
     fields: const <CalcField>[
@@ -1001,7 +1002,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
   // 14 — مقايسة سريعة (BOQ)
   CalculatorDef(
     id: 'boq',
-    title: 'مقايسة سريعة (BOQ)',
+    title: 'حاسبة المقايسة',
     category: 'تكاليف',
     desc: 'جدول كميات وتكلفة إجمالية قابلة للتصدير',
     fields: const <CalcField>[
@@ -1041,7 +1042,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
   // 15 — محول وحدات
   CalculatorDef(
     id: 'units',
-    title: 'محول وحدات',
+    title: 'حاسبة تحويل الوحدات',
     category: 'تكاليف',
     desc: 'تحويل الوحدات: مقطع الكابل، الواط، والحصان',
     fields: const <CalcField>[

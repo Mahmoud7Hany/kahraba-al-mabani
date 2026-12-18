@@ -47,3 +47,111 @@ String chaptersPhrase(int n) => countPhrase(
       few: 'فصول',
       many: 'فصلاً',
     );
+
+/// غرف: «غرفة واحدة» / «غرفتين» / «4 غرف» / «11 غرفة».
+String roomsPhrase(int n) => countPhrase(
+      n,
+      one: 'غرفة واحدة',
+      two: 'غرفتين',
+      few: 'غرف',
+      many: 'غرفة',
+    );
+
+/// أدوار: «دور واحد» / «دورين» / «3 أدوار» / «11 دور».
+String floorsPhrase(int n) => countPhrase(
+      n,
+      one: 'دور واحد',
+      two: 'دورين',
+      few: 'أدوار',
+      many: 'دور',
+    );
+
+/// أيام: «يوم واحد» / «يومين» / «5 أيام» / «11 يوماً».
+String daysPhrase(int n) => countPhrase(
+      n,
+      one: 'يوم واحد',
+      two: 'يومين',
+      few: 'أيام',
+      many: 'يوماً',
+    );
+
+/// بنود: «بند واحد» / «بندين» / «3 بنود» / «11 بنداً».
+String linesPhrase(int n) => countPhrase(
+      n,
+      one: 'بند واحد',
+      two: 'بندين',
+      few: 'بنود',
+      many: 'بنداً',
+    );
+
+/// خامات: «خامة واحدة» / «خامتين» / «4 خامات» / «11 خامة».
+String itemsPhrase(int n) => countPhrase(
+      n,
+      one: 'خامة واحدة',
+      two: 'خامتين',
+      few: 'خامات',
+      many: 'خامة',
+    );
+
+/// دفعات: «دفعة واحدة» / «دفعتين» / «4 دفعات» / «11 دفعة».
+String paymentsPhrase(int n) => countPhrase(
+      n,
+      one: 'دفعة واحدة',
+      two: 'دفعتين',
+      few: 'دفعات',
+      many: 'دفعة',
+    );
+
+/// عملاء: «عميل واحد» / «عميلين» / «4 عملاء» / «11 عميلاً».
+String clientsPhrase(int n) => countPhrase(
+      n,
+      one: 'عميل واحد',
+      two: 'عميلين',
+      few: 'عملاء',
+      many: 'عميلاً',
+    );
+
+/// شغلانات: «شغلانة واحدة» / «شغلانتين» / «4 شغلانات» / «11 شغلانة».
+String jobsPhrase(int n) => countPhrase(
+      n,
+      one: 'شغلانة واحدة',
+      two: 'شغلانتين',
+      few: 'شغلانات',
+      many: 'شغلانة',
+    );
+
+/// فواتير: «فاتورة واحدة» / «فاتورتين» / «4 فواتير» / «11 فاتورة».
+String invoicesPhrase(int n) => countPhrase(
+      n,
+      one: 'فاتورة واحدة',
+      two: 'فاتورتين',
+      few: 'فواتير',
+      many: 'فاتورة',
+    );
+
+/// كشوف خامات: «كشف واحد» / «كشفين» / «4 كشوف خامات» / «11 كشف خامات».
+String materialsPhrase(int n) => countPhrase(
+      n,
+      one: 'كشف خامات واحد',
+      two: 'كشفين خامات',
+      few: 'كشوف خامات',
+      many: 'كشف خامات',
+    );
+
+/// أسئلة: «سؤال واحد» / «سؤالين» / «5 أسئلة» / «11 سؤالاً».
+String questionsPhrase(int n) => countPhrase(
+      n,
+      one: 'سؤال واحد',
+      two: 'سؤالين',
+      few: 'أسئلة',
+      many: 'سؤالاً',
+    );
+
+/// دقائق: «دقيقة واحدة» / «دقيقتين» / «5 دقائق» / «11 دقيقة».
+String minutesPhrase(int n) => countPhrase(
+      n,
+      one: 'دقيقة واحدة',
+      two: 'دقيقتين',
+      few: 'دقائق',
+      many: 'دقيقة',
+    );

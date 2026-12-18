@@ -232,7 +232,7 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
         context,
         icon: Icons.edit_note,
         title: 'مفيش ملاحظات لسه',
-        body: 'اكتب أي حاجة عايز تفتكرها — مقاس، سعر، أو اتفاق مع زبون.',
+        body: 'اكتب أي حاجة عايز تفتكرها — مقاس، سعر، أو اتفاق مع عميل.',
         actionLabel: 'اكتب ملاحظة',
         onAction: () => _editNote(),
       );

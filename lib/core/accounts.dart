@@ -444,7 +444,7 @@ class MaterialItem {
   final int qty;
   final String brand;
 
-  /// سعر الوحدة (null في وضع «الزبون هيشتريها بنفسه» — بلا أسعار).
+  /// سعر الوحدة (null في وضع «العميل هيشتريها بنفسه» — بلا أسعار).
   final double? unitPrice;
 
   double get total => qty * (unitPrice ?? 0);
@@ -458,9 +458,9 @@ class MaterialItem {
 }
 
 /// كشف خامات: قائمة خامات لعميل (أو بلا عميل)، بوضعين:
-/// - 'supplier': أنا هجيبها للزبون — بأسعار، وتُسجَّل قيمتها
+/// - 'supplier': أنا هجيبها للعميل — بأسعار، وتُسجَّل قيمتها
 ///   خامات على حساب العميل (تدخل في متبقيه).
-/// - 'customer': الزبون هيشتريها بنفسه — بلا أسعار (طباعة/إرسال).
+/// - 'customer': العميل هيشتريها بنفسه — بلا أسعار (طباعة/إرسال).
 class MaterialsList {
   MaterialsList({
     required this.id,
@@ -501,9 +501,9 @@ class MaterialsList {
   bool get isSupplier => mode == 'supplier';
 
   String get modeTitle =>
-      isSupplier ? 'أنا هجيبها للزبون' : 'الزبون هيشتريها بنفسه';
+      isSupplier ? 'أنا هجيبها للعميل' : 'العميل هيشتريها بنفسه';
 
-  /// إجمالي قيمة الخامات (صفر في وضع الزبون — بلا أسعار).
+  /// إجمالي قيمة الخامات (صفر في وضع العميل — بلا أسعار).
   double get total =>
       isSupplier ? items.fold<double>(0, (a, i) => a + i.total) : 0;
 

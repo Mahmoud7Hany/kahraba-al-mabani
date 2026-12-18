@@ -43,6 +43,8 @@ const List<(String, String)> kGlossaryTerms = <(String, String)>[
     ('واط', 'Watt'),
     ('لومن', 'Lumen'),
     ('لوكس', 'Lux'),
+    ('بريزة', 'Socket / Outlet'),
+    ('بارة', 'Busbar — شريط نحاس بتتجمع عليه الأسلاك'),
 ];
 
 class ReferencesPage extends StatefulWidget {
@@ -334,7 +336,7 @@ class _ReferencesPageState extends State<ReferencesPage> {
                   'عربي — إنجليزي'),
               const SizedBox(height: 8),
               SearchBox(
-                hint: 'ابحث في ${glossary.length} مصطلح...',
+                hint: 'ابحث في ${glossary.length} مصطلح…',
                 onChanged: (value) => setState(() => _glossaryQuery = value),
               ),
               const SizedBox(height: 8),

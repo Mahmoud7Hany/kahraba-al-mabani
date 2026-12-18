@@ -176,7 +176,7 @@ const List<Model3D> allModels = <Model3D>[
   ),
   Model3D(
     id: 'socket',
-    title: 'مأخذ (بريزة)',
+    title: 'بريزة',
     desc: 'الوش الخارجي والفتحات التلاتة: فاز ونيوترال وأرضي.',
     parts: <ModelPart>[
       ModelPart(

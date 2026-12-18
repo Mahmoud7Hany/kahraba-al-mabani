@@ -110,7 +110,7 @@ final List<CalcItem> defaultCalcItems = <CalcItem>[
   CalcItem(id: 'c1', name: 'نقطة إنارة', currentPrice: 150, oldPrice: 90),
   CalcItem(id: 'c2', name: 'نقطة بريزة', currentPrice: 150, oldPrice: 90),
   CalcItem(id: 'c3', name: 'نقطة بريزة قوى', currentPrice: 250, oldPrice: 150),
-  CalcItem(id: 'c4', name: 'نقطة دش / نت', currentPrice: 200, oldPrice: 120),
+  CalcItem(id: 'c4', name: 'نقطة نت (داتا)', currentPrice: 200, oldPrice: 120),
   CalcItem(id: 'c5', name: 'نقطة تكييف', currentPrice: 400, oldPrice: 250),
   CalcItem(id: 'c6', name: 'نقطة سخان', currentPrice: 300, oldPrice: 180),
   CalcItem(id: 'c7', name: 'نقطة مروحة سقف', currentPrice: 200, oldPrice: 120),
@@ -125,13 +125,13 @@ final List<CalcItem> defaultCalcItems = <CalcItem>[
 /// اقتراحات أسماء غرف جاهزة.
 const List<String> roomSuggestions = <String>[
   'صالة',
-  'أوضة نوم',
-  'أوضة أطفال',
+  'غرفة نوم',
+  'غرفة أطفال',
   'مطبخ',
   'حمام',
   'طرقة',
   'بلكونة',
-  'أوضة معيشة',
+  'غرفة معيشة',
   'غرفة ضيوف',
   'سلم',
 ];
@@ -346,7 +346,7 @@ String groupDigits(num value) {
   return '${negative ? '-' : ''}$out$fraction';
 }
 
-String formatMoney(double value, {String symbol = 'ج.م'}) {
+String formatMoney(double value, {String symbol = 'جنيه'}) {
   return '${groupDigits(value)} $symbol';
 }
 
@@ -376,12 +376,12 @@ String buildInvoiceText({
   required List<CalcItem> items,
   required List<CalcRoom> rooms,
   String invoiceTitle = 'فاتورة أعمال كهرباء',
-  String currencySymbol = 'ج.م',
+  String currencySymbol = 'جنيه',
 }) {
   final lines = <String>[
     '⚡ $invoiceTitle',
     'النظام: ${mode.title}${mode == PricingMode.old ? ' (متوسط القديم والحالي، والبنود الجديدة بالسعر الحالي)' : ' (السعر الحالي)'}',
-    'الكهربائي: ${electricianName.isEmpty ? '—' : electricianName} | الزبون: ${customerName.isEmpty ? '—' : customerName} | التاريخ: ${formatDateIso(date)}',
+    'الكهربائي: ${electricianName.isEmpty ? '—' : electricianName} | العميل: ${customerName.isEmpty ? '—' : customerName} | التاريخ: ${formatDateIso(date)}',
     '——————————',
   ];
   final invoice = invoiceLines(items, rooms, mode);
@@ -409,7 +409,7 @@ String buildInvoiceText({
     ..add('——————————')
     ..add(
         'الإجمالي النهائي: ${formatMoney(grandTotal(rooms, items, mode), symbol: currencySymbol)}')
-    ..add('الأسعار بالجنيه المصري — $indicativeNote');
+    ..add('الأسعار بـ$currencySymbol — $indicativeNote');
   return lines.join('\n');
 }
 

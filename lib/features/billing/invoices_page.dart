@@ -34,6 +34,7 @@ import 'accounts_common.dart';
 import 'invoice_pdf.dart';
 import 'invoice_wizard_page.dart';
 import 'materials_page.dart';
+import '../../core/counts.dart';
 
 /// المتبقي على فاتورة: من شغلانتها المربوطة إن وجدت، وإلا إجماليها.
 double _invoiceRemaining(AppState state, Invoice invoice) {
@@ -601,7 +602,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
                     const SizedBox(height: 3),
                     Text(
                       '${formatDateIso(invoice.date)} · ${invoice.kindTitle}'
-                      ' · ${invoice.lines.length} بند',
+                      ' · ${linesPhrase(invoice.lines.length)}',
                       style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 11.5,
@@ -713,7 +714,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
               ),
               const SizedBox(width: 8),
               FilterPill(
-                label: 'على الزبون',
+                label: 'على العميل',
                 selected: _mode == 'client',
                 onTap: () => setState(() => _mode = 'client'),
               ),
@@ -784,7 +785,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
                                     const SizedBox(height: 3),
                                     Text(
                                       '${formatDateIso(list.date)} · ${list.modeTitle}'
-                                      ' · ${list.items.length} خامة',
+                                      ' · ${itemsPhrase(list.items.length)}',
                                       style: TextStyle(
                                         fontFamily: 'Cairo',
                                         fontSize: 11.5,
@@ -868,7 +869,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Text(
-                                  '+ ${list.items.length - 4} خامة كمان',
+                                  '+ ${itemsPhrase(list.items.length - 4)} كمان',
                                   style: TextStyle(
                                     fontFamily: 'Cairo',
                                     fontSize: 11.5,

@@ -27,6 +27,7 @@ import '../jobs/jobs_page.dart';
 import '../laws/laws_page.dart';
 import '../models/models_page.dart';
 import '../projects/projects_page.dart';
+import '../../core/counts.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -177,7 +178,7 @@ class _HomePageState extends State<HomePage> {
                     Text(
                       project == null
                           ? 'لم تختر نوع المشروع بعد'
-                          : '${project.title}${state.rooms > 0 ? ' — ${state.rooms} غرف' : ''}${state.floors > 1 ? ' · ${state.floors} أدوار' : ''}',
+                          : '${project.title}${state.rooms > 0 ? ' — ${roomsPhrase(state.rooms)}' : ''}${state.floors > 1 ? ' · ${floorsPhrase(state.floors)}' : ''}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -592,7 +593,7 @@ class _HomePageState extends State<HomePage> {
                           Text(
                             job.remaining == null
                                 ? 'الحساب مش محدد'
-                                : 'متبقي ${job.remainingText}',
+                                : 'متبقي ${job.remainingTextWith(widget.state.currencySymbol)}',
                             maxLines: 1,
                             style: TextStyle(
                               fontFamily: 'Cairo',

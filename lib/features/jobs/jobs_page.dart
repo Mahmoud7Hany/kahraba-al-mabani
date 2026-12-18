@@ -6,7 +6,7 @@
 
 // jobs_page.dart — «بدء شغل جديد»
 // المستخدم يختار هيعمل إيه، والتطبيق يعمل له خطة مرتبة يمشي عليها
-// بالترتيب لحد التسليم، زي ما اتفق مع الزبون: بيانات الزبون
+// بالترتيب لحد التسليم، زي ما اتفق مع العميل: بيانات العميل
 // والشغلانة، نطاق الشغل، السعر والدفعات، المدة والمواعيد، مراحل
 // الشغل مع خانة إتمام لكل مرحلة، وقائمة تسليم نهائية.
 // كل البيانات تتحفظ (SharedPreferences) عشان يرجع ويكمل.
@@ -17,6 +17,7 @@ import '../../app/theme.dart';
 import '../../core/calculator.dart';
 import '../../core/jobs.dart';
 import '../../app/ui.dart';
+import '../../core/counts.dart';
 
 /// صفحة قائمة الشغلانات المحفوظة + بدء شغل جديد.
 class JobsPage extends StatelessWidget {
@@ -81,7 +82,7 @@ class JobsPage extends StatelessWidget {
                           : '${job.typeTitle} — ${job.customerName}',
                     ),
                     subtitle: Text(
-                      'إجمالي ${job.totalPriceText} · متبقي ${job.remainingText}',
+                      'إجمالي ${job.totalPriceTextWith(state.currencySymbol)} · متبقي ${job.remainingTextWith(state.currencySymbol)}',
                     ),
                     trailing: const TrailingChevron(size: 16),
                     onTap: () => Navigator.of(context).push(
@@ -120,7 +121,7 @@ class _NewJobTypePage extends StatelessWidget {
                   leading: const Icon(Icons.work, color: AppColors.primary),
                   title: Text(type.title),
                   subtitle: Text(
-                    '${type.desc} · مدة تقديرية ${type.defaultDays} أيام',
+                    '${type.desc} · مدة تقديرية ${daysPhrase(type.defaultDays)}',
                   ),
                   trailing: const TrailingChevron(size: 16),
                   onTap: () => Navigator.of(context).push(
@@ -218,7 +219,7 @@ class _NewJobFormPageState extends State<_NewJobFormPage> {
           TextField(
             controller: _name,
             decoration: const InputDecoration(
-              labelText: 'اسم الزبون',
+              labelText: 'اسم العميل',
               border: OutlineInputBorder(),
             ),
           ),
@@ -227,7 +228,7 @@ class _NewJobFormPageState extends State<_NewJobFormPage> {
             controller: _phone,
             keyboardType: TextInputType.phone,
             decoration: const InputDecoration(
-              labelText: 'تليفون الزبون',
+              labelText: 'تليفون العميل',
               border: OutlineInputBorder(),
             ),
           ),
@@ -331,11 +332,11 @@ class _NewJobFormPageState extends State<_NewJobFormPage> {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () {
-                // اسم الزبون مطلوب: فاضي (حتى بعد التعبئة التلقائية
+                // اسم العميل مطلوب: فاضي (حتى بعد التعبئة التلقائية
                 // من قسم المحاسبة) يمنع الإنشاء برسالة واضحة.
                 if (_name.text.trim().isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('اكتب اسم الزبون الأول')),
+                    const SnackBar(content: Text('اكتب اسم العميل الأول')),
                   );
                   return;
                 }
@@ -457,7 +458,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[
-          // بيانات الزبون والشغلانة
+          // بيانات العميل والشغلانة
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -465,14 +466,14 @@ class _JobDetailPageState extends State<JobDetailPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   const Text(
-                    'بيانات الزبون والشغلانة',
+                    'بيانات العميل والشغلانة',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
-                  Text('الزبون: ${job.customerName.isEmpty ? '—' : job.customerName}'),
+                  Text('العميل: ${job.customerName.isEmpty ? '—' : job.customerName}'),
                   Text('التليفون: ${job.phone.isEmpty ? '—' : job.phone}'),
                   Text('العنوان: ${job.address.isEmpty ? '—' : job.address}'),
-                  Text('البدء: ${job.startDate.isEmpty ? '—' : job.startDate} · المدة: ${job.durationDays} أيام'),
+                  Text('البدء: ${job.startDate.isEmpty ? '—' : job.startDate} · المدة: ${daysPhrase(job.durationDays)}'),
                 ],
               ),
             ),
@@ -497,12 +498,13 @@ class _JobDetailPageState extends State<JobDetailPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    'السعر المتفق عليه: ${job.totalPriceText}',
+                    'السعر المتفق عليه: ${job.totalPriceTextWith(widget.state.currencySymbol)}',
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
-                  Text('الدفعة المقدمة: ${job.downPayment.toStringAsFixed(0)} جنيه'),
                   Text(
-                    'المتبقي عند التسليم: ${job.remainingText}',
+                      'الدفعة المقدمة: ${formatMoney(job.downPayment, symbol: widget.state.currencySymbol)}'),
+                  Text(
+                    'المتبقي عند التسليم: ${job.remainingTextWith(widget.state.currencySymbol)}',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ],
@@ -559,7 +561,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(isEarthStage
-                      ? '${stage.details}\nمش مطبق — من غير أرضي'
+                      ? '${stage.details}\nمش منفّذ — الخطة من غير تأريض'
                       : stage.details),
                   controlAffinity: ListTileControlAffinity.leading,
                 ),
@@ -597,7 +599,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                         },
                   title: Text(item),
                   subtitle: isEarthItem
-                      ? const Text('مش مطبق — من غير أرضي')
+                      ? const Text('مش منفّذ — الخطة من غير تأريض')
                       : null,
                   controlAffinity: ListTileControlAffinity.leading,
                 ),
@@ -610,7 +612,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
             maxLines: 4,
             decoration: const InputDecoration(
               labelText: 'ملاحظات على الشغلانة',
-              hintText: 'اكتب أي ملاحظة...',
+              hintText: 'اكتب أي ملاحظة…',
               border: OutlineInputBorder(),
             ),
             onChanged: (_) => _save(),

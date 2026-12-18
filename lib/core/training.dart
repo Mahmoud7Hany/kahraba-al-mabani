@@ -477,7 +477,7 @@ final List<WireExercise> wireExercises = <WireExercise>[
   ),
   const WireExercise(
     id: 'socket-earth',
-    title: 'وصّل مأخذ (بريزة) مع التأريض',
+    title: 'وصّل بريزة مع التأريض',
     desc:
         'الفاز والنيوترال والأرضي — كل واحد في مكانه الصح في البريزة، والأرضي إلزامي.',
     nodes: <WireNode>[

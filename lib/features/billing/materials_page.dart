@@ -8,8 +8,8 @@
 // بقت صفّين 2×2 بدل صف واحد ضيّق (كانت طالعة دواير بنص مقطّع).
 // materials_page.dart — كشف خامات: إنشاء وتعديل ومعاينة.
 // بيانات العميل (ربط من النوتة)، ملاحظة اختيارية، وضعان:
-// «أنا هجيبها للزبون» (بأسعار — تُسجَّل خامات على حسابه) أو
-// «الزبون هيشتريها بنفسه» (بلا أسعار — طباعة/إرسال).
+// «أنا هجيبها للعميل» (بأسعار — تُسجَّل خامات على حسابه) أو
+// «العميل هيشتريها بنفسه» (بلا أسعار — طباعة/إرسال).
 // إضافة خامة (اسم، كمية، ماركة)، معاينة PDF وطباعة، إرسال
 // واتساب، نسخ نص، حذف الكشف بتأكيد.
 import 'package:flutter/material.dart';
@@ -287,12 +287,12 @@ class _MaterialsPageState extends State<MaterialsPage> {
               ButtonSegment<String>(
                 value: 'supplier',
                 icon: Icon(Icons.shopping_bag),
-                label: Text('أنا هجيبها للزبون'),
+                label: Text('أنا هجيبها للعميل'),
               ),
               ButtonSegment<String>(
                 value: 'customer',
                 icon: Icon(Icons.store),
-                label: Text('الزبون هيشتريها'),
+                label: Text('العميل هيشتريها'),
               ),
             ],
             selected: <String>{_mode},
@@ -303,7 +303,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
           Text(
             _mode == 'supplier'
                 ? 'كل خامة بسعرها، وإجمالي الكشف يُسجَّل خامات على حساب العميل.'
-                : 'الكشف بلا أسعار — للطباعة أو الإرسال للزبون يشتريها بنفسه.',
+                : 'الكشف بلا أسعار — للطباعة أو الإرسال للعميل يشتريها بنفسه.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),

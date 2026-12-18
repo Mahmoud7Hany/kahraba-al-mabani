@@ -95,8 +95,8 @@ class _QuizPageState extends State<QuizPage> {
                 const SizedBox(height: 8),
                 Text(
                   score >= 60
-                      ? 'أحسنت! فهمك للفصل جيد.'
-                      : 'راجع الفصل وحاول مرة أخرى.',
+                      ? 'تمام! فهمك للفصل كويس.'
+                      : 'راجع الفصل وجرّب تاني.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),

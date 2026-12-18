@@ -19,6 +19,7 @@ import 'invoice_pdf.dart';
 import 'materials_page.dart';
 import 'payment_sheet.dart';
 import '../../app/ui.dart';
+import '../../core/counts.dart';
 
 /// تفصيل عميل.
 class ClientDetailPage extends StatefulWidget {
@@ -397,7 +398,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
                         color: AppColors.primary),
                     title: Text(
                         '${list.modeTitle} — ${formatDateIso(list.date)}'),
-                    subtitle: Text('${list.items.length} خامة'),
+                    subtitle: Text(itemsPhrase(list.items.length)),
                     trailing: list.isSupplier
                         ? Text(
                             formatMoney(list.total,
@@ -592,7 +593,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
                     final confirmed = await confirmSimple(
                       context,
                       'حذف الشغلانة؟',
-                      'سيتم نقل الشغلانة «${job.description}» إلى أرشيف المحذوفات (قابلة للاستعادة 30 يوماً). دفعاتها المخصَّصة تصبح دفعات عامة على حساب العميل.',
+                      'سيتم نقل الشغلانة «${job.description}» إلى أرشيف المحذوفات (قابلة للاستعادة 30 يوماً). الدفعات اللي كانت متسجلة على الشغلانة دي هتفضل محسوبة على العميل.',
                       confirmLabel: 'حذف',
                     );
                     if (confirmed) {
@@ -638,7 +639,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
                 TextField(
                   controller: descController,
                   decoration: const InputDecoration(
-                    labelText: 'وصف الشغل *',
+                    labelText: 'وصف الشغل (مطلوب)',
                     border: OutlineInputBorder(),
                   ),
                 ),

@@ -261,14 +261,14 @@ void main() {
       expect(find.text('بيانات الشغلانة'), findsOneWidget);
     }
 
-    testWidgets('اسم فاضي → منع + رسالة «اكتب اسم الزبون الأول»',
+    testWidgets('اسم فاضي → منع + رسالة «اكتب اسم العميل الأول»',
         (tester) async {
       final state = await _freshState();
       await pumpJobsPage(tester, state);
       await openForm(tester);
       await tester.tap(find.text('إنشاء الخطة'));
       await tester.pump();
-      expect(find.text('اكتب اسم الزبون الأول'), findsOneWidget);
+      expect(find.text('اكتب اسم العميل الأول'), findsOneWidget);
       // لسه في النموذج — مفيش خطة اتعملت.
       expect(find.text('بيانات الشغلانة'), findsOneWidget);
       expect(state.jobs, isEmpty);

@@ -354,8 +354,8 @@ void main() {
       home: Scaffold(body: SettingsPage(state: state)),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('حفظ نسخة احتياطية كاملة'), findsOneWidget);
-    expect(find.text('استعادة من ملف'), findsOneWidget);
+    expect(find.text('نسخة كاملة (كل البيانات)'), findsOneWidget);
+    expect(find.text('استعادة كاملة (بتستبدل كل حاجة)'), findsOneWidget);
     expect(find.text('استعادة نسخة احتياطية'), findsNothing);
     expect(find.text('نسخة احتياطية كاملة'), findsNothing);
   });
