@@ -13,8 +13,8 @@ const RESOURCES = {"canvaskit/chromium/canvaskit.js.symbols": "a012ed99ccba193cf
 "canvaskit/skwasm.js.symbols": "262f4827a1317abb59d71d6c587a93e2",
 "canvaskit/canvaskit.js": "66177750aff65a66cb07bb44b8c6422b",
 "canvaskit/canvaskit.wasm": "1f237a213d7370cf95f443d896176460",
-"version.json": "478fff18c162811c35a856ecab0d0215",
-"flutter_bootstrap.js": "b3e4d4decf002c6898faec01107f3b74",
+"version.json": "4dea669afaf6304f0f2c92f2677ae7c9",
+"flutter_bootstrap.js": "946944cd538d9460fecf6d89107aa568",
 "assets/NOTICES": "37def041c997a1347a004166db4c82ea",
 "assets/packages/cupertino_icons/assets/CupertinoIcons.ttf": "e986ebe42ef785b27164c36a9abc7818",
 "assets/FontManifest.json": "69a95fcd8f9323d15f7fee19ff49f667",
@@ -75,8 +75,8 @@ const RESOURCES = {"canvaskit/chromium/canvaskit.js.symbols": "a012ed99ccba193cf
 "index.html": "9ef9fa20da48a4e3e25e7e477d0f8378",
 "/": "9ef9fa20da48a4e3e25e7e477d0f8378",
 "manifest.json": "7fe5d86a6b9c3fc56f37062c7344ab95",
-"kahraba-al-mabani.apk": "b984d62417986a0297e4eca64f79197e",
-"main.dart.js": "3776e58836fc48675fbb14c11176acd7",
+"kahraba-al-mabani.apk": "0dc405499526bbe9d1fce6f2abb74d10",
+"main.dart.js": "6b4f6137480e0f386a2c34a7f3af05d1",
 "flutter.js": "f393d3c16b631f36852323de8e583132"};
 // The application shell files that are downloaded before a service worker can
 // start.
