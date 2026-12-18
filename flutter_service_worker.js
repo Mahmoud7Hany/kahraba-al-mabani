@@ -13,8 +13,8 @@ const RESOURCES = {"canvaskit/chromium/canvaskit.js.symbols": "a012ed99ccba193cf
 "canvaskit/skwasm.js.symbols": "262f4827a1317abb59d71d6c587a93e2",
 "canvaskit/canvaskit.js": "66177750aff65a66cb07bb44b8c6422b",
 "canvaskit/canvaskit.wasm": "1f237a213d7370cf95f443d896176460",
-"version.json": "1ab9c0d787d6c36b9bdda3c9522ec866",
-"flutter_bootstrap.js": "aa4d93d45efb78441006b40d6e49031e",
+"version.json": "478fff18c162811c35a856ecab0d0215",
+"flutter_bootstrap.js": "b3e4d4decf002c6898faec01107f3b74",
 "assets/NOTICES": "37def041c997a1347a004166db4c82ea",
 "assets/packages/cupertino_icons/assets/CupertinoIcons.ttf": "e986ebe42ef785b27164c36a9abc7818",
 "assets/FontManifest.json": "69a95fcd8f9323d15f7fee19ff49f667",
@@ -75,23 +75,28 @@ const RESOURCES = {"canvaskit/chromium/canvaskit.js.symbols": "a012ed99ccba193cf
 "index.html": "9ef9fa20da48a4e3e25e7e477d0f8378",
 "/": "9ef9fa20da48a4e3e25e7e477d0f8378",
 "manifest.json": "7fe5d86a6b9c3fc56f37062c7344ab95",
-"kahraba-al-mabani.apk": "7fa6bee926e3d9bcefe456597465bac8",
-"main.dart.js": "d2f8445c524a3779fa33b0e937ecdf83",
+"kahraba-al-mabani.apk": "b984d62417986a0297e4eca64f79197e",
+"main.dart.js": "3776e58836fc48675fbb14c11176acd7",
 "flutter.js": "f393d3c16b631f36852323de8e583132"};
 // The application shell files that are downloaded before a service worker can
 // start.
 // offline-fetch-handler-v2: كل ملفات التطبيق تتخزن وقت التثبيت
-const CORE = Object.keys(RESOURCES);
+const CORE = Object.keys(RESOURCES).filter(function (k) {
+  return k && k.charAt(0) !== '/';
+});
 
 // During install, the TEMP cache is populated with the application shell files.
 self.addEventListener("install", (event) => {
   self.skipWaiting();
-  return event.waitUntil(
-    caches.open(TEMP).then((cache) => {
-      return cache.addAll(
-        CORE.map((value) => new Request(value, {'cache': 'reload'})));
-    })
-  );
+  return event.waitUntil((async () => {
+    const cache = await caches.open(TEMP);
+    await Promise.all(CORE.map(async (value) => {
+      try {
+        const res = await fetch(new Request(value, {'cache': 'reload'}));
+        if (res && res.ok) await cache.put(value, res);
+      } catch (e) { /* نتجاهل: الملف هيتجاب من الشبكة وقت الاستخدام */ }
+    }));
+  })());
 });
 // During activate, the cache is populated with the temp files downloaded in
 // install. If this service worker is upgrading from one with a saved
