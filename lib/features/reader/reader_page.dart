@@ -11,6 +11,7 @@
 import 'package:flutter/material.dart';
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
+import '../../core/progress.dart';
 import '../../data/content.dart';
 import '../quiz/quiz_page.dart';
 import '../../app/ui.dart';
@@ -46,13 +47,10 @@ class _ReaderPageState extends State<ReaderPage> {
     _scrollController.addListener(() {
       final max = _scrollController.position.maxScrollExtent;
       if (max > 0) {
-        final fraction = (_scrollController.offset / max).clamp(0.0, 1.0);
         // تعديل 19/12/2026 (عيب 10): بنحفظ الإزاحة بالبكسل نفسها، لأن
         // النسبة بتتغيّر مع ارتفاع المحتوى فمش بترجّع نفس المكان.
         widget.state.saveChapterScroll(widget.ref.id, _scrollController.offset);
-        if ((fraction - _scrollProgress).abs() > 0.005) {
-          setState(() => _scrollProgress = fraction);
-        }
+        _recomputeProgress();
       }
     });
     _load();
@@ -184,7 +182,15 @@ class _ReaderPageState extends State<ReaderPage> {
           ),
         ),),
       // خلفية ونصوص القارئ من الثيم (فاتح/غامق) — لا لون أسود ثابت.
-      body: SafeArea(
+      // 19/12/2026 (عيب 1): بنسمع لتغيّر مقاييس السكرول ونعيد حساب نسبة
+      // التقدم منه — النسبة كانت بتتحسب وقت السكرول بس، والمقاييس كانت
+      // لسه بتتغيّر بعد استرجاع الموضع، فالشريط يزوغ على نفس المكان.
+      body: NotificationListener<ScrollMetricsNotification>(
+        onNotification: (notification) {
+          _recomputeProgress();
+          return false;
+        },
+        child: SafeArea(
         top: false,
         child: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -318,8 +324,20 @@ class _ReaderPageState extends State<ReaderPage> {
                   ),
                 ],
               ),
+        ),
       ),
     );
+  }
+
+  /// إعادة حساب نسبة التقدم من offset الحالي و maxScrollExtent الحالي
+  /// (نفس المصدر اللي بيحدد الموضع الفعلي). آمنة قبل التخطيط.
+  void _recomputeProgress() {
+    if (!mounted || !_scrollController.hasClients) return;
+    final value = progressFraction(_scrollController.offset,
+        _scrollController.position.maxScrollExtent);
+    if ((value - _scrollProgress).abs() > 0.001) {
+      setState(() => _scrollProgress = value);
+    }
   }
 
   /// بناء بلوك واحد حسب نوعه.

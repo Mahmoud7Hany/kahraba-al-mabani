@@ -440,26 +440,33 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
         ),
         const SizedBox(height: 12),
         if (rooms.isEmpty)
-          Card(
+          const Card(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.all(16),
               child: Column(
                 children: <Widget>[
-                  const Text('لسه مفيش غرف.',
+                  Text('لسه مفيش غرف.',
                       style: TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  const Text(
-                      'أضف أول غرفة من فوق، وبعدها دخل عدد النقاط لكل بند.'),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _loadSample,
-                    icon: const Icon(Icons.visibility),
-                    label: const IgnorePointer(child: Text('جرّب مثال جاهز')),
-                  ),
+                  SizedBox(height: 4),
+                  Text('أضف أول غرفة من فوق، وبعدها دخل عدد النقاط لكل بند.'),
                 ],
               ),
             ),
           ),
+        // 19/12/2026 (عيب 2): زرار المثال بقى ظاهر دايماً — قبل كده كان
+        // بيختفي بعد أول استخدام أو لو فيه غرفة، فمفيش طريقة تجرّب تاني.
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _loadSample,
+              icon: const Icon(Icons.visibility),
+              label: const IgnorePointer(
+                  child: Text('جرّب مثال جاهز (بيستخدم الغرف الموجودة)')),
+            ),
+          ),
+        ),
         ...rooms.map((room) => _roomCard(room, items, mode)),
         const SizedBox(height: 8),
         // الإجمالي
