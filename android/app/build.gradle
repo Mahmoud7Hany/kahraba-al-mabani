@@ -5,6 +5,12 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace = "com.mahmoud.kahraba_al_mabani"
     compileSdk = flutter.compileSdkVersion
@@ -30,11 +36,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        release {
+            keyAlias = keystoreProperties['keyAlias']
+            keyPassword = keystoreProperties['keyPassword']
+            storeFile = keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
+            storePassword = keystoreProperties['storePassword']
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            // توقيع الإصدار بمفتاح التطبيق الحقيقي (19/12/2026) — مش مفتاح الديبَج،
+            // عشان تحديثات حوده المستقبلية تتحمل فوق بعضها من غير ما يمسح بياناته.
+            // المفتاح والباسورد في android/key.properties (مش في الريبو).
+            signingConfig = signingConfigs.release
         }
     }
 }
