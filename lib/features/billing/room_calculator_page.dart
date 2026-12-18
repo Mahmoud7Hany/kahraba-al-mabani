@@ -291,53 +291,102 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
     }
   }
 
-  void _loadSample() {
-    final state = widget.state;
-    if (state.calcRooms.isNotEmpty) return;
-    // المثال بيربط بأسماء البنود الموجودة فعلاً — لو المستخدم مسح بند
-    // افتراضي ما نكتبش أعداد لمعرّف مش موجود (كانت بتختفي بصمت).
-    final idByName = <String, String>{
-      for (final item in state.calcItems) item.name: item.id,
-    };
-    // 19/12/2026 (عيب 1): المثال مايضيفش غرفة مكررة ولا فاضية — لو
-    // الغرفة موجودة بنفس الاسم بنستخدمها ونعبّي أعدادها، ومش بنضيف
-    // غير اللي ناقص فعلاً.
-    CalcRoom ensureRoom(String name) {
-      final existing =
-          state.calcRooms.where((r) => r.name == name).toList();
-      if (existing.isNotEmpty) return existing.first;
-      return state.addCalcRoom(name);
-    }
-
-    final sala = ensureRoom('صالة');
-    final kitchen = ensureRoom('مطبخ');
-    void setCounts(CalcRoom room, Map<String, int> wanted) {
-      final next = Map<String, int>.from(room.counts);
-      wanted.forEach((name, count) {
-        final id = idByName[name];
-        if (id != null) next[id] = count;
-      });
-      state.updateCalcRoom(
-          CalcRoom(id: room.id, name: room.name, counts: next));
-    }
-
-    setCounts(sala, <String, int>{
+  /// قوالب المثال: أعداد نقاط كل بند باسمه (المعرّف بيتجاب من بنود
+  /// المستخدم الحالية). الأول «صالة» والتاني «مطبخ».
+  static const List<Map<String, int>> _sampleTemplates = <Map<String, int>>[
+    <String, int>{
       'نقطة إنارة': 4,
       'نقطة بريزة': 6,
       'نقطة بريزة قوى': 1,
       'نقطة مروحة سقف': 1,
       'سبوت / إضاءة مخفية': 4,
-    });
-    setCounts(kitchen, <String, int>{
+    },
+    <String, int>{
       'نقطة إنارة': 2,
       'نقطة بريزة': 4,
       'نقطة بريزة قوى': 2,
       'نقطة سخان': 1,
-    });
+    },
+  ];
+
+  /// تأكيد استبدال أرقام المستخدم بأرقام المثال.
+  Future<bool> _confirmReplace() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('استبدال أرقام الغرف؟'),
+        content: const Text(
+            'فيه غرف فيها أرقام بالفعل. لو كمّلت، أرقام المثال هتستبدل الأرقام اللي كتبتها. أسماء الغرف وعددها مش هيتغيّر.'),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('سيبها زي ما هي'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('استبدل'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  /// زرار «جرّب مثال جاهز».
+  /// - مفيش غرف: بيضيف غرفتين مثال (صالة ومطبخ) بمعرّفات جديدة — نفس
+  ///   السلوك القديم بالظبط.
+  /// - فيه غرف: بيملا الغرف الموجودة بأرقام المثال بالترتيب (القالب
+  ///   الأول للتانية وهكذا)، من غير ما يضيف غرفة ولا يغيّر اسم أو معرّف.
+  /// - لو الغرف فيها أرقام للمستخدم بيسأل قبل الاستبدال — شغله ما
+  ///   يتمسحش من غير موافقته (19/12/2026).
+  Future<void> _loadSample() async {
+    final state = widget.state;
+    // المثال بيربط بأسماء البنود الموجودة فعلاً — لو المستخدم مسح بند
+    // افتراضي ما نكتبش أعداد لمعرّف مش موجود (كانت بتختفي بصمت).
+    final idByName = <String, String>{
+      for (final item in state.calcItems) item.name: item.id,
+    };
+    final existing = state.calcRooms.toList();
+    final hasUserNumbers =
+        existing.any((r) => r.counts.values.any((v) => v > 0));
+    if (existing.isNotEmpty && hasUserNumbers) {
+      final ok = await _confirmReplace();
+      if (!ok || !mounted) return;
+    }
+    var matched = 0;
+    void fill(CalcRoom room, Map<String, int> wanted) {
+      final next = <String, int>{};
+      wanted.forEach((name, count) {
+        final id = idByName[name];
+        if (id != null) {
+          next[id] = count;
+          matched++;
+        }
+      });
+      state.updateCalcRoom(
+          CalcRoom(id: room.id, name: room.name, counts: next));
+    }
+
+    if (existing.isEmpty) {
+      final sala = state.addCalcRoom('صالة');
+      final kitchen = state.addCalcRoom('مطبخ');
+      fill(sala, _sampleTemplates[0]);
+      fill(kitchen, _sampleTemplates[1]);
+    } else {
+      for (var i = 0; i < existing.length; i++) {
+        fill(existing[i], _sampleTemplates[i % _sampleTemplates.length]);
+      }
+    }
+    if (!mounted) return;
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text('مثال جاهز — عدّل الأعداد والأسعار براحتك')),
+      SnackBar(
+        content: Text(existing.isEmpty
+            ? 'مثال جاهز — عدّل الأعداد والأسعار براحتك'
+            : matched == 0
+                ? 'مفيش بنود من المثال في القايمة — رجّع البنود الافتراضية الأول'
+                : 'المثال اتملا في الغرف الموجودة — عدّل الأعداد براحتك'),
+      ),
     );
   }
 
