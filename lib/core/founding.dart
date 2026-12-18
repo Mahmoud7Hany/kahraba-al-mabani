@@ -49,8 +49,8 @@ class FoundingStep {
 }
 
 /// خامة واحدة في قائمة الخامات (الكمية بالوحدة المكتوبة).
-class MaterialItem {
-  const MaterialItem({
+class FoundingMaterialItem {
+  const FoundingMaterialItem({
     required this.name,
     required this.unit,
     required this.qty,
@@ -89,7 +89,7 @@ class FoundingPlan {
   final int rooms;
   final int floors;
   final List<FoundingStep> steps;
-  final List<MaterialItem> materials;
+  final List<FoundingMaterialItem> materials;
   final List<CircuitPlan> circuits;
 
   /// تقدير عدد النقط حسب النوع (مفتاح، بريزة، لمبة، مروحة، تكييف...).
@@ -281,11 +281,14 @@ Map<String, int> estimatePoints(String type, int rooms, int floors) {
     points['socket'] = points['socket']! + 4;
   }
   if (type == 'shop') {
-    points['switch'] = 4;
-    points['socket'] = 10;
-    points['lamp'] = 8;
-    points['fan'] = 2;
-    points['ac'] = 2;
+    // المحل بيزيد برايز ولمبات مع كل مساحة/غرفة إضافية بدل رقم ثابت
+    // (كان عدد الغرف المختار بيتجاهل تماماً في المحل).
+    final extra = (rooms - 1).clamp(0, 11);
+    points['switch'] = 4 + extra;
+    points['socket'] = 10 + 2 * extra;
+    points['lamp'] = 8 + 2 * extra;
+    points['fan'] = 2 + extra;
+    points['ac'] = 2 + extra;
     points['heater'] = 0;
   }
   return points;
@@ -294,87 +297,87 @@ Map<String, int> estimatePoints(String type, int rooms, int floors) {
 /// قائمة الخامات بكميات تتغير حسب الاختيار.
 /// [withEarthing] false تحذف خامات التأريض (السلك الأرضي وقضيب
 /// التأريض) من القائمة.
-List<MaterialItem> foundingMaterials(String type, int rooms, int floors,
+List<FoundingMaterialItem> foundingMaterials(String type, int rooms, int floors,
     Map<String, int> points,
     {bool withEarthing = true}) {
   final switches = points['switch'] ?? 0;
   final sockets = points['socket'] ?? 0;
   final lamps = points['lamp'] ?? 0;
   final floorFactor = math.max(1, floors);
-  final materials = <MaterialItem>[
-    MaterialItem(
+  final materials = <FoundingMaterialItem>[
+    FoundingMaterialItem(
       name: 'ماسورة PVC 16 مم',
       unit: 'متر',
       qty: rooms * 18 * floorFactor,
       note: 'مسارات الإنارة والبرايز',
     ),
-    MaterialItem(
+    FoundingMaterialItem(
       name: 'ماسورة PVC 23 مم',
       unit: 'متر',
       qty: 6 * floorFactor,
       note: 'الصاعد والتغذية الرئيسية',
     ),
-    MaterialItem(
+    FoundingMaterialItem(
       name: 'سلك نحاس 1.5 مم²',
       unit: 'متر',
       qty: rooms * 40,
       note: 'دوائر الإنارة',
     ),
-    MaterialItem(
+    FoundingMaterialItem(
       name: 'سلك نحاس 2.5 مم²',
       unit: 'متر',
       qty: rooms * 35,
       note: 'دوائر البرايز',
     ),
-    MaterialItem(
+    FoundingMaterialItem(
       name: 'سلك نحاس 4 مم²',
       unit: 'متر',
       qty: rooms * 15,
       note: 'تكييف وسخان ومطبخ',
     ),
-    MaterialItem(
+    FoundingMaterialItem(
       name: 'سلك أرضي أخضر/أصفر 2.5 مم²',
       unit: 'متر',
       qty: rooms * 20,
       note: 'تأريض كل الدوائر',
     ),
-    MaterialItem(
+    FoundingMaterialItem(
       name: 'علبة ماجيك',
       unit: 'قطعة',
       qty: switches + sockets,
       note: 'علب المفاتيح والبرايز',
     ),
-    MaterialItem(
+    FoundingMaterialItem(
       name: 'مفتاح إنارة',
       unit: 'قطعة',
       qty: switches,
       note: 'حسب عدد النقط',
     ),
-    MaterialItem(
+    FoundingMaterialItem(
       name: 'بريزة (مأخذ)',
       unit: 'قطعة',
       qty: sockets,
       note: 'حسب عدد النقط',
     ),
-    MaterialItem(
+    FoundingMaterialItem(
       name: 'دواية ولمبة',
       unit: 'قطعة',
       qty: lamps,
       note: 'حسب عدد النقط',
     ),
-    MaterialItem(
+    FoundingMaterialItem(
       name: 'لوحة توزيع',
       unit: 'قطعة',
       qty: floorFactor,
       note: 'لوحة لكل دور في البيت والفيلا',
     ),
-    MaterialItem(
+    FoundingMaterialItem(
       name: 'قاطع MCB + قاطع تفاضلي RCD',
       unit: 'قطعة',
       qty: 6 + floorFactor,
       note: 'حسب عدد الدوائر',
     ),
-    const MaterialItem(
+    const FoundingMaterialItem(
       name: 'قضيب تأريض نحاس + مشبك',
       unit: 'قطعة',
       qty: 1,

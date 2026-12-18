@@ -179,7 +179,8 @@ double toSafeMoney(dynamic value) {
 /// عدد نقاط غير سالب (صحيح) من أي مدخل.
 int toSafeQty(dynamic value) {
   final n = toSafeMoney(value).floor();
-  return n > 9999 ? 9999 : n;
+  // حد أعلى بعيد جداً عن أي استخدام حقيقي — للحماية من رقم ضخم بالغلط.
+  return n > 99999 ? 99999 : n;
 }
 
 /// سعر النقطة الفعّال حسب نظام التسعير.
@@ -375,9 +376,14 @@ String buildInvoiceText({
     for (final line in invoice) {
       if (line.group != currentGroup) {
         currentGroup = line.group;
-        final room = rooms.firstWhere((r) => r.name == currentGroup);
+        // إجمالي المجموعة بيتجمع من سطورها نفسها مش بحث بالاسم — عشان
+        // غرفتين بنفس الاسم («حمام» مرتين) ما ياخدوش نفس الإجمالي.
+        var groupTotal = 0.0;
+        for (final l in invoice) {
+          if (l.group == currentGroup) groupTotal += l.total;
+        }
         lines.add(
-            '🏠 $currentGroup (إجمالي: ${formatMoney(roomTotal(room, items, mode), symbol: currencySymbol)})');
+            '🏠 $currentGroup (إجمالي: ${formatMoney(groupTotal, symbol: currencySymbol)})');
       }
       lines.add(
           '• ${line.label}: ${line.qty} × ${formatMoney(line.unitPrice, symbol: currencySymbol)} = ${formatMoney(line.total, symbol: currencySymbol)}');

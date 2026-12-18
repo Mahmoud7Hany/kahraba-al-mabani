@@ -21,8 +21,8 @@ void main() {
     expect(voltageDropSingle(30, 16, 2.5), closeTo(6.72, 0.01));
   });
 
-  test('تأريض: قضيب واحد (ρ=100، L=3م، d=16مم) يعطي ≈29.8 أوم', () {
-    expect(earthingResistance(100, 3, 0.016), closeTo(29.8, 0.5));
+  test('تأريض: قضيب واحد (ρ=100، L=3م، d=16مم) يعطي ≈33.5 أوم', () {
+    expect(earthingResistance(100, 3, 0.016), closeTo(33.5, 0.5));
   });
 
   test('إنارة: 12م² × 300 لوكس يعطي 7500 لومن', () {

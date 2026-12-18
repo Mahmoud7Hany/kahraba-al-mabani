@@ -53,7 +53,12 @@ class _ReaderPageState extends State<ReaderPage> {
     final chapter =
         await ContentService.instance.loadChapter(widget.ref, widget.volumeId);
     final volumes = await ContentService.instance.loadVolumes();
-    final volume = volumes.firstWhere((v) => v.id == widget.volumeId);
+    // المجلد ممكن يكون اتغيّر أو اتشال بين نسختين — بدل ما نرمي
+    // StateError بنرجع لأول مجلد متاح.
+    final volume = volumes.firstWhere(
+      (v) => v.id == widget.volumeId,
+      orElse: () => volumes.first,
+    );
     widget.state.setLastRead(widget.ref.id);
     if (mounted) {
       setState(() {
@@ -105,7 +110,6 @@ class _ReaderPageState extends State<ReaderPage> {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
-    final fontScale = state.fontScale;
     return Scaffold(
       appBar: BrandAppBar(showBack: true, title: widget.ref.title,
         // تعديل 18/12/2026 (إصلاح عيب): الأزرار بقت مدوّرة 40px بدل
@@ -162,7 +166,7 @@ class _ReaderPageState extends State<ReaderPage> {
                     _chapter!.title,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
-                          fontSize: 22 * fontScale,
+                          fontSize: 22,
                         ),
                   ),
                   const SizedBox(height: 4),
@@ -290,7 +294,6 @@ class _ReaderPageState extends State<ReaderPage> {
   /// بناء بلوك واحد حسب نوعه.
   Widget _buildBlock(ContentBlock block) {
     final raw = block.raw;
-    final fontScale = widget.state.fontScale;
     switch (block.type) {
       case 'heading':
         final level = (raw['level'] as num?)?.toInt() ?? 2;
@@ -299,7 +302,7 @@ class _ReaderPageState extends State<ReaderPage> {
           child: Text(
             raw['text'] as String? ?? '',
             style: TextStyle(
-              fontSize: (level == 2 ? 20 : 17) * fontScale,
+              fontSize: (level == 2 ? 20 : 17),
               fontWeight: FontWeight.bold,
               // عنوان كهرماني في الغامق وأزرق في الفاتح — مقروء في الحالتين.
               color: AppColors.primaryText(context),
@@ -526,7 +529,7 @@ class _ReaderPageState extends State<ReaderPage> {
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(
             raw['text'] as String? ?? '',
-            style: TextStyle(fontSize: 16 * fontScale, height: 1.7),
+            style: const TextStyle(fontSize: 16, height: 1.7),
           ),
         );
     }

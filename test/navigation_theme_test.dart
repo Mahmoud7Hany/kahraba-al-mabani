@@ -84,11 +84,17 @@ void main() {
       await tester.pumpAndSettle();
 
       // التبويبات الخمسة موجودة، ولا يوجد تبويب إعدادات.
-      expect(find.text('الرئيسية'), findsWidgets);
-      expect(find.text('الموسوعة'), findsOneWidget);
-      expect(find.text('الشغل'), findsOneWidget);
-      expect(find.text('الحاسبات'), findsOneWidget);
-      expect(find.text('المراجع'), findsOneWidget);
+      // تعديل 18/12/2026: الرئيسية بقت فيها لينكات أقسام بنفس الأسماء
+      // («الموسوعة»، «كل الشغل»)، فالفحص بقى جوه شريط التنقل نفسه.
+      Finder tab(String label) => find.descendant(
+            of: find.byType(BottomNavigationBar),
+            matching: find.text(label),
+          );
+      expect(tab('الرئيسية'), findsOneWidget);
+      expect(tab('الموسوعة'), findsOneWidget);
+      expect(tab('الشغل'), findsOneWidget);
+      expect(tab('الحاسبات'), findsOneWidget);
+      expect(tab('المراجع'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(BottomNavigationBar),

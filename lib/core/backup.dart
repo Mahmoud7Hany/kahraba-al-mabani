@@ -349,6 +349,228 @@ String _entryId(Map<String, dynamic> e, {bool needName = false}) {
   return id;
 }
 
+/// عناصر يتيمة في نسخة احتياطية: بتشاور على عميل أو شغلانة مش موجودة
+/// في نفس الملف (بتحصل لما حد يحذف عميل من غير فواتيره).
+class BackupOrphans {
+  const BackupOrphans({
+    this.jobs = 0,
+    this.payments = 0,
+    this.invoices = 0,
+    this.materials = 0,
+  });
+  final int jobs;
+  final int payments;
+  final int invoices;
+  final int materials;
+
+  int get total => jobs + payments + invoices + materials;
+  bool get any => total > 0;
+
+  @override
+  String toString() =>
+      'jobs=$jobs payments=$payments invoices=$invoices materials=$materials';
+}
+
+/// عدّ العناصر اليتيمة بلا ما نلمس أي بيانات.
+BackupOrphans countOrphans(FullBackupData data) {
+  final clientIds = data.clients.map((c) => c.id).toSet();
+  final jobIds = data.jobs.map((j) => j.id).toSet();
+  return BackupOrphans(
+    jobs: data.jobs.where((j) => !clientIds.contains(j.clientId)).length,
+    payments: data.payments
+        .where((p) =>
+            !clientIds.contains(p.clientId) ||
+            (p.jobId != null && !jobIds.contains(p.jobId)))
+        .length,
+    invoices: data.invoices
+        .where((i) =>
+            !clientIds.contains(i.clientId) ||
+            (i.jobId != null && !jobIds.contains(i.jobId)))
+        .length,
+    materials: data.materials
+        .where((m) => m.clientId != null && !clientIds.contains(m.clientId))
+        .length,
+  );
+}
+
+/// نسخة منظفة: العنصر اللي عميله مش موجود يتشال، واللي شغلانته مش
+/// موجودة يفضل (المبلغ صح) بس من غير ربط بشغلانة، وكشف الخامات اللي
+/// عميله مش موجود يفضل ككشف عام. مفيش أي مبلغ بيتشال إلا لو مفيش
+/// له صاحب خالص.
+FullBackupData pruneOrphans(FullBackupData data) {
+  final clientIds = data.clients.map((c) => c.id).toSet();
+  final jobIds = data.jobs.map((j) => j.id).toSet();
+  return FullBackupData(
+    exportedAt: data.exportedAt,
+    clients: data.clients,
+    jobs: data.jobs.where((j) => clientIds.contains(j.clientId)).toList(),
+    payments: data.payments
+        .where((p) => clientIds.contains(p.clientId))
+        .map((p) => p.jobId != null && !jobIds.contains(p.jobId)
+            ? AccountPayment(
+                id: p.id,
+                clientId: p.clientId,
+                date: p.date,
+                amount: p.amount,
+                method: p.method,
+                note: p.note,
+              )
+            : p)
+        .toList(),
+    log: data.log,
+    invoices: data.invoices
+        .where((i) => clientIds.contains(i.clientId))
+        .map((i) => i.jobId != null && !jobIds.contains(i.jobId)
+            ? Invoice(
+                id: i.id,
+                clientId: i.clientId,
+                date: i.date,
+                kind: i.kind,
+                lines: i.lines,
+                total: i.total,
+                createdAt: i.createdAt,
+              )
+            : i)
+        .toList(),
+    materials: data.materials
+        .map((m) =>
+            m.clientId != null && !clientIds.contains(m.clientId)
+                ? MaterialsList(
+                    id: m.id,
+                    date: m.date,
+                    note: m.note,
+                    mode: m.mode,
+                    items: m.items,
+                    createdAt: m.createdAt,
+                  )
+                : m)
+        .toList(),
+    trash: data.trash,
+    calcItems: data.calcItems,
+    calcRooms: data.calcRooms,
+    calcMode: data.calcMode,
+    calcMeta: data.calcMeta,
+    pointCounts: data.pointCounts,
+    pointPrices: data.pointPrices,
+    calcInputs: data.calcInputs,
+    lastEstimate: data.lastEstimate,
+    billingForm: data.billingForm,
+    invoiceTitle: data.invoiceTitle,
+    professionalName: data.professionalName,
+    professionalPhone: data.professionalPhone,
+    currencySymbol: data.currencySymbol,
+    showLogoOnInvoice: data.showLogoOnInvoice,
+    invoiceLogoBase64: data.invoiceLogoBase64,
+    themePreference: data.themePreference,
+    fontScale: data.fontScale,
+    arabicDigits: data.arabicDigits,
+    completed: data.completed,
+    bookmarks: data.bookmarks,
+    lastRead: data.lastRead,
+    checklists: data.checklists,
+    trainingScores: data.trainingScores,
+    maintenanceDone: data.maintenanceDone,
+    notes: data.notes,
+    quizScores: data.quizScores,
+    projectType: data.projectType,
+    rooms: data.rooms,
+    floors: data.floors,
+    savedProjects: data.savedProjects,
+    activeProjectId: data.activeProjectId,
+    withEarthing: data.withEarthing,
+    jobPlans: data.jobPlans,
+    onboardingDone: data.onboardingDone,
+  );
+}
+
+/// ترقية نسخة احتياطية قديمة (v1 أو v2) لصيغة v3.
+/// الشكل القديم هو اللي بتنتجه accountsBackupJson (v1) وfullBackupJson (v2):
+/// عملاء وشغلانات ودفعات وسجل، وv2 بيزيد الفواتير وكشوف الخامات والحاسب
+/// والإعدادات. أي قسم مش موجود في الشكل القديم بياخد قيمة افتراضية آمنة
+/// (فاضي/الافتراضي) ومفيش أي تخمين لبيانات مش موجودة.
+/// بيرجع null لو الملف مش نسخة قديمة صالحة.
+FullBackupData? upgradeLegacyBackup(String raw) {
+  final legacy = parseAccountsBackup(raw);
+  if (legacy == null) return null;
+  final settings = legacy.settings;
+  String text(String key, String fallback) {
+    final value = settings[key];
+    return value is String ? value : fallback;
+  }
+
+  bool flag(String key, bool fallback) {
+    final value = settings[key];
+    return value is bool ? value : fallback;
+  }
+
+  double number(String key, double fallback) {
+    final value = settings[key];
+    return value is num && value.isFinite ? value.toDouble() : fallback;
+  }
+
+  final theme = text('themePreference', 'light');
+  final logo = settings['invoiceLogoBase64'];
+  // تاريخ التصدير الأصلي لو موجود في الملف؛ لو مش موجود (أو تالف)
+  // بنستخدم وقت الترقية — مش بنخترع تاريخ.
+  var exportedAt = DateTime.now().toIso8601String();
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is Map<String, dynamic>) {
+      final value = decoded['exportedAt'];
+      if (value is String && value.isNotEmpty) exportedAt = value;
+    }
+  } catch (_) {
+    // ملف قديم بصيغة غريبة: نكمل بوقت الترقية.
+  }
+  return FullBackupData(
+    exportedAt: exportedAt,
+    clients: legacy.clients,
+    jobs: legacy.jobs,
+    payments: legacy.payments,
+    log: legacy.log,
+    invoices: legacy.invoices,
+    materials: legacy.materials,
+    trash: const <TrashEntry>[],
+    calcItems: legacy.calcItems,
+    calcRooms: legacy.calcRooms,
+    calcMode: legacy.calcMode ?? 'normal',
+    calcMeta: legacy.calcMeta,
+    pointCounts: const <String, int>{},
+    pointPrices: const <String, double>{},
+    calcInputs: const <String, Map<String, double>>{},
+    lastEstimate: const <String, dynamic>{},
+    billingForm: const <String, dynamic>{},
+    invoiceTitle: text('invoiceTitle', 'فاتورة أعمال كهرباء'),
+    professionalName: text('professionalName', 'محمود'),
+    professionalPhone: text('professionalPhone', ''),
+    currencySymbol: text('currencySymbol', 'ج.م'),
+    showLogoOnInvoice: flag('showLogoOnInvoice', true),
+    invoiceLogoBase64: logo is String && logo.isNotEmpty ? logo : null,
+    themePreference:
+        (theme == 'dark' || theme == 'light' || theme == 'auto')
+            ? theme
+            : 'light',
+    fontScale: number('fontScale', 1.0).clamp(0.85, 1.4),
+    arabicDigits: flag('arabicDigits', false),
+    completed: const <String>[],
+    bookmarks: const <String>[],
+    lastRead: null,
+    checklists: const <String, List<bool>>{},
+    trainingScores: const <String, double>{},
+    maintenanceDone: const <String, String>{},
+    notes: const <String, String>{},
+    quizScores: const <String, double>{},
+    projectType: '',
+    rooms: 3,
+    floors: 1,
+    savedProjects: const <SavedProject>[],
+    activeProjectId: null,
+    withEarthing: true,
+    jobPlans: const <JobPlan>[],
+    onboardingDone: false,
+  );
+}
+
 /// تحليل نسخة احتياطية كاملة (v3) بتحقق صارم.
 /// يرجع null لو: JSON تالف، أو البنية ليست نسخة احتياطية، أو
 /// أي قسم ناقص، أو أي عنصر ناقص حقلاً أساسياً — ولا يغيّر
@@ -357,7 +579,10 @@ FullBackupData? parseFullBackup(String raw) {
   try {
     final decoded = jsonDecode(raw);
     if (decoded is! Map<String, dynamic>) return null;
-    if (decoded['format'] != backupFormatId) return null;
+    // ملف بصيغة قديمة (v1/v2): نجرّب ترقيته بدل رفضه.
+    if (decoded['format'] != backupFormatId) {
+      return upgradeLegacyBackup(raw);
+    }
     if (decoded['version'] != backupFormatVersion) return null;
     final exportedAt = decoded['exportedAt'];
     if (exportedAt is! String) return null;

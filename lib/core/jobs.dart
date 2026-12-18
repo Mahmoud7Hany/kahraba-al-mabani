@@ -216,27 +216,34 @@ class JobPlan {
     if (totalPrice == 0) totalPrice = null;
   }
 
-  factory JobPlan.fromJson(Map<String, dynamic> json) => JobPlan(
-        id: json['id'] as String,
-        type: json['type'] as String,
-        customerName: json['customerName'] as String? ?? '',
-        phone: json['phone'] as String? ?? '',
-        address: json['address'] as String? ?? '',
-        scope: json['scope'] as String? ?? '',
-        // غايب أو 0 (شغلانات قديمة) → null = «غير محدد».
-        totalPrice: (json['totalPrice'] as num?)?.toDouble(),
-        downPayment: (json['downPayment'] as num?)?.toDouble() ?? 0,
-        startDate: json['startDate'] as String? ?? '',
-        durationDays: (json['durationDays'] as num?)?.toInt() ?? 1,
-        stageDone: (json['stageDone'] as List? ?? <dynamic>[])
-            .map((e) => e as bool)
-            .toList(),
-        handoverDone: (json['handoverDone'] as List? ?? <dynamic>[])
-            .map((e) => e as bool)
-            .toList(),
-        notes: json['notes'] as String? ?? '',
-        createdAt: json['createdAt'] as String? ?? '',
-      );
+  factory JobPlan.fromJson(Map<String, dynamic> json) {
+    final plan = JobPlan(
+      id: json['id'] as String,
+      type: json['type'] as String,
+      customerName: json['customerName'] as String? ?? '',
+      phone: json['phone'] as String? ?? '',
+      address: json['address'] as String? ?? '',
+      scope: json['scope'] as String? ?? '',
+      totalPrice: (json['totalPrice'] as num?)?.toDouble(),
+      downPayment: (json['downPayment'] as num?)?.toDouble() ?? 0,
+      startDate: json['startDate'] as String? ?? '',
+      durationDays: (json['durationDays'] as num?)?.toInt() ?? 1,
+      stageDone: (json['stageDone'] as List? ?? <dynamic>[])
+          .map((e) => e == true)
+          .toList(),
+      handoverDone: (json['handoverDone'] as List? ?? <dynamic>[])
+          .map((e) => e == true)
+          .toList(),
+      notes: json['notes'] as String? ?? '',
+      createdAt: json['createdAt'] as String? ?? '',
+    );
+    // عدد المراحل بيتغيّر مع النسخ، فبنضبط طول القوائم عشان أي وصول
+    // بالفهرس ما يرميش RangeError على خطة محفوظة قديمة.
+    plan.stageDone = _fitBools(plan.stageDone, stagesForJob(plan.type).length);
+    plan.handoverDone =
+        _fitBools(plan.handoverDone, handoverChecklist.length);
+    return plan;
+  }
 
   final String id;
   final String type;
@@ -350,13 +357,33 @@ JobPlan newJobPlan({
   );
 }
 
+/// يضبط طول قائمة علامات على الطول المطلوب (بلا رمي).
+List<bool> _fitBools(List<bool> current, int length) {
+  if (current.length == length) return current;
+  final fixed = List<bool>.filled(length, false);
+  for (var i = 0; i < length && i < current.length; i++) {
+    fixed[i] = current[i];
+  }
+  return fixed;
+}
+
 /// تحويل قائمة خطط من/إلى JSON للتخزين.
 List<JobPlan> jobsFromJson(String raw) {
+  // كل خطة بتتحلل لوحدها: خطة واحدة تالفة تتخطى وباقي الخطط بتفضل.
+  // (قبل كده عنصر واحد تالف كان يرجع قائمة فاضية وكل الخطط تضيع.)
   try {
-    final decoded = jsonDecode(raw) as List;
-    return decoded
-        .map((e) => JobPlan.fromJson(e as Map<String, dynamic>))
-        .toList();
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return <JobPlan>[];
+    final out = <JobPlan>[];
+    for (final entry in decoded) {
+      if (entry is! Map<String, dynamic>) continue;
+      try {
+        out.add(JobPlan.fromJson(entry));
+      } catch (_) {
+        // خطة تالفة — تتخطى.
+      }
+    }
+    return out;
   } catch (_) {
     return <JobPlan>[];
   }

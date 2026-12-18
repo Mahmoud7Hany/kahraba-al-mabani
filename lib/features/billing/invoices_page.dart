@@ -36,6 +36,9 @@ double _invoiceRemaining(AppState state, Invoice invoice) {
       : state.accountJobs
           .where((j) => j.id == invoice.jobId)
           .firstOrNull;
+  // فاتورة مربوطة بشغلانة اتحذفت: المتبقي مش معروف، فما نعرضهوش
+  // (قبل كده كان بيرجع إجمالي الفاتورة كأنه كله متبقي).
+  if (invoice.jobId != null && job == null) return 0;
   final agreed = job?.agreedPrice ?? invoice.total;
   final received =
       job == null ? 0.0 : jobReceived(job.id, state.accountPayments);

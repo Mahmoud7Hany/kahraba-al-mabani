@@ -304,7 +304,11 @@ class _ReportsPageState extends State<ReportsPage> {
           AppCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: DropdownButtonFormField<String>(
-              value: _clientId,
+              // العميل المختار ممكن يكون اتحذف من شاشة تانية — ممنوع
+              // نمرّر قيمة مش موجودة في العناصر (Flutter بيرمي وقتها).
+              value: state.accountClients.any((c) => c.id == _clientId)
+                  ? _clientId
+                  : null,
               isExpanded: true,
               decoration: const InputDecoration(
                 hintText: 'اختار عميلاً لعرض تقريره',

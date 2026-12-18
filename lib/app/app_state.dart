@@ -74,6 +74,9 @@ class AppState extends ChangeNotifier {
   List<TrashEntry> _accountTrash = <TrashEntry>[];
   String? _accountsBackupAt;
 
+  /// آخر نسخة كاملة قبل أي استعادة (نص JSON) — للتراجع.
+  String? _preRestoreBackup;
+
   // --- الفواتير وكشوف الخامات (المرحلة 2) ---
   List<Invoice> _invoices = <Invoice>[];
   List<MaterialsList> _materialsLists = <MaterialsList>[];
@@ -148,7 +151,21 @@ class AppState extends ChangeNotifier {
     'notes',
     'quizScores',
     'seenHints',
+    'preRestoreBackup',
   ];
+
+  // --- الحفظ الآمن: طابور واحد + تأخير قصير + عزل أخطاء لكل مفتاح ---
+  bool _saveRunning = false;
+  bool _saveDirty = false;
+
+  /// مفاتيح فشل حفظها (بتتعرض في الإعدادات).
+  final Set<String> _saveIssues = <String>{};
+  Set<String> get saveIssues => Set<String>.unmodifiable(_saveIssues);
+
+  /// الحفظ متوقف لأن قراءة البيانات المحفوظة فشلت — ممنوع نكتب قيم
+  /// افتراضية فوق بيانات المستخدم الحقيقية.
+  bool _saveBlocked = false;
+  bool get saveBlocked => _saveBlocked;
 
   /// مفاتيح تعذّر تحميلها (قيم تالفة) فأُعيدت لقيمها الافتراضية.
   /// الواجهة تعرضها كرسالة للمستخدم بدل شاشة بيضاء.
@@ -281,10 +298,12 @@ class AppState extends ChangeNotifier {
     try {
       await _loadFromPrefs(prefs);
     } catch (_) {
-      // فشل غير متوقع في منتصف التحميل — أعد كل شيء للافتراضي
-      // (أمان من الشاشة البيضاء) بدل حالة نصف محمّلة.
+      // فشل غير متوقع في منتصف التحميل — نفتح بقيم افتراضية للعرض،
+      // بس بنقفل الحفظ: لو كتبنا الافتراضي فوق البيانات المحفوظة
+      // كانت البيانات الحقيقية ضاعت نهائياً.
       _resetToDefaults();
       _loadIssues.add('بيانات محفوظة');
+      _saveBlocked = true;
     }
     notifyListeners();
   }
@@ -347,6 +366,7 @@ class AppState extends ChangeNotifier {
     _invoiceLogoBase64 = null;
     _trainingScores.clear();
     _maintenanceDone.clear();
+    _preRestoreBackup = null;
   }
 
   /// جسم التحميل الفعلي (كل محلّل JSON فيه متسامح أصلاً ويرجع
@@ -409,6 +429,7 @@ class AppState extends ChangeNotifier {
     _accountLog = changeLogFromJson(prefs.getString('accountLog'));
     _accountTrash = trashFromJson(prefs.getString('accountTrash'));
     _accountsBackupAt = prefs.getString('accountsBackupAt');
+    _preRestoreBackup = prefs.getString('preRestoreBackup');
     _invoices = invoicesFromJson(prefs.getString('invoices'));
     _materialsLists =
         materialsListsFromJson(prefs.getString('materialsLists'));
@@ -509,68 +530,120 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('darkMode', _darkMode);
-    await prefs.setDouble('fontScale', _fontScale);
-    await prefs.setBool('arabicDigits', _arabicDigits);
-    await prefs.setBool('onboardingDone', _onboardingDone);
-    await prefs.setStringList('seenHints', _seenHints.toList());
-    await prefs.setStringList('completed', _completedChapters.toList());
-    await prefs.setStringList('bookmarks', _bookmarks.toList());
-    if (_lastReadChapter != null) {
-      await prefs.setString('lastRead', _lastReadChapter!);
+  /// حفظ فوري مع دمج: لو فيه كتابة شغالة، الحفظ الجديد بيتسجل كـ dirty
+  /// وبيتنفذ بعدها — فمفيش كتابتين متزامنتين ومفيش نسخة قديمة بتغلب الأحدث.
+  /// (قبل كده كل setter كان بيعمل كتابة كاملة لوحده وبلا انتظار.)
+  Future<void> _save() => _flushSave();
+
+  /// حفظ فوري (للاستعادة والاستيراد: مش لازم يستنى التأخير).
+  Future<void> saveNow() => _flushSave();
+
+  Future<void> _flushSave() async {
+    if (_saveBlocked) return;
+    if (_saveRunning) {
+      _saveDirty = true;
+      return;
     }
-    await prefs.setString('projectType', _projectType);
-    await prefs.setInt('rooms', _rooms);
-    await prefs.setInt('floors', _floors);
-    await prefs.setString('savedProjects', projectsToJson(_savedProjects));
-    if (_activeProjectId != null) {
-      await prefs.setString('activeProjectId', _activeProjectId!);
-    } else {
-      await prefs.remove('activeProjectId');
+    _saveRunning = true;
+    try {
+      do {
+        _saveDirty = false;
+        await _writePrefs();
+      } while (_saveDirty);
+    } finally {
+      _saveRunning = false;
     }
-    await prefs.setBool('withEarthing', _withEarthing);
-    await prefs.setString('jobs', jobsToJson(_jobs));
-    await prefs.setString('lastEstimate', jsonEncode(sanitizeJsonValue(_lastEstimate)));
-    await prefs.setString('billingForm', jsonEncode(sanitizeJsonValue(_billingForm)));
-    await prefs.setString('calcItems', calcItemsToJson(_calcItems));
-    await prefs.setString('calcRooms', calcRoomsToJson(_calcRooms));
-    await prefs.setString('calcMode', _calcMode.id);
-    await prefs.setString('calcMeta', jsonEncode(sanitizeJsonValue(_calcMeta)));
-    await prefs.setString(
-        'accountClients', accountClientsToJson(_accountClients));
-    await prefs.setString('accountJobs', clientJobsToJson(_accountJobs));
-    await prefs.setString(
-        'accountPayments', accountPaymentsToJson(_accountPayments));
-    await prefs.setString('accountLog', changeLogToJson(_accountLog));
-    await prefs.setString('accountTrash', trashToJson(_accountTrash));
-    if (_accountsBackupAt != null) {
-      await prefs.setString('accountsBackupAt', _accountsBackupAt!);
-    }
-    await prefs.setString('invoices', invoicesToJson(_invoices));
-    await prefs.setString(
-        'materialsLists', materialsListsToJson(_materialsLists));
-    await prefs.setString('themePreference', _themePreference);
-    await prefs.setString('invoiceTitle', _invoiceTitle);
-    await prefs.setString('professionalName', _professionalName);
-    await prefs.setString('professionalPhone', _professionalPhone);
-    await prefs.setString('currencySymbol', _currencySymbol);
-    await prefs.setBool('showLogoOnInvoice', _showLogoOnInvoice);
-    if (_invoiceLogoBase64 != null) {
-      await prefs.setString('invoiceLogoBase64', _invoiceLogoBase64!);
-    } else {
-      await prefs.remove('invoiceLogoBase64');
-    }
-    await prefs.setString('calcInputs', jsonEncode(sanitizeJsonValue(_calcInputs)));
-    await prefs.setString('pointCounts', jsonEncode(sanitizeJsonValue(_pointCounts)));
-    await prefs.setString('pointPrices', jsonEncode(sanitizeJsonValue(_pointPrices)));
-    await prefs.setString('trainingScores', jsonEncode(sanitizeJsonValue(_trainingScores)));
-    await prefs.setString('maintenanceDone', jsonEncode(sanitizeJsonValue(_maintenanceDone)));
-    await prefs.setString('checklists', jsonEncode(sanitizeJsonValue(_checklists)));
-    await prefs.setString('notes', jsonEncode(sanitizeJsonValue(_notes)));
-    await prefs.setString('quizScores', jsonEncode(sanitizeJsonValue(_quizScores)));
   }
+
+  /// كتابة واحدة لكل مفتاح، وفشل مفتاح ما يوقفش الباقي ولا يرمي.
+  Future<void> _put(Future<bool> Function() write, String key) async {
+    try {
+      await write();
+      _saveIssues.remove(key);
+    } catch (_) {
+      _saveIssues.add(key);
+    }
+  }
+
+  Future<void> _writePrefs() async {
+    SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      _saveIssues.add('storage');
+      return;
+    }
+    await _put(() => prefs.setBool('darkMode', _darkMode), 'darkMode');
+    await _put(() => prefs.setDouble('fontScale', _fontScale), 'fontScale');
+    await _put(() => prefs.setBool('arabicDigits', _arabicDigits), 'arabicDigits');
+    await _put(() => prefs.setBool('onboardingDone', _onboardingDone), 'onboardingDone');
+    await _put(() => prefs.setStringList('seenHints', _seenHints.toList()), 'seenHints');
+    await _put(() => prefs.setStringList('completed', _completedChapters.toList()), 'completed');
+    await _put(() => prefs.setStringList('bookmarks', _bookmarks.toList()), 'bookmarks');
+    if (_lastReadChapter != null) {
+      final last = _lastReadChapter!;
+      await _put(() => prefs.setString('lastRead', last), 'lastRead');
+    }
+    await _put(() => prefs.setString('projectType', _projectType), 'projectType');
+    await _put(() => prefs.setInt('rooms', _rooms), 'rooms');
+    await _put(() => prefs.setInt('floors', _floors), 'floors');
+    await _put(() => prefs.setString('savedProjects', projectsToJson(_savedProjects)), 'savedProjects');
+    final activeId = _activeProjectId;
+    if (activeId != null) {
+      await _put(() => prefs.setString('activeProjectId', activeId), 'activeProjectId');
+    } else {
+      await _put(() => prefs.remove('activeProjectId'), 'activeProjectId');
+    }
+    await _put(() => prefs.setBool('withEarthing', _withEarthing), 'withEarthing');
+    await _put(() => prefs.setString('jobs', _encodeList(_jobs.map((j) => j.toJson()))), 'jobs');
+    await _put(() => prefs.setString('lastEstimate', _encode(_lastEstimate)), 'lastEstimate');
+    await _put(() => prefs.setString('billingForm', _encode(_billingForm)), 'billingForm');
+    await _put(() => prefs.setString('calcItems', _encodeList(_calcItems.map((i) => i.toJson()))), 'calcItems');
+    await _put(() => prefs.setString('calcRooms', _encodeList(_calcRooms.map((r) => r.toJson()))), 'calcRooms');
+    await _put(() => prefs.setString('calcMode', _calcMode.id), 'calcMode');
+    await _put(() => prefs.setString('calcMeta', _encode(_calcMeta)), 'calcMeta');
+    await _put(() => prefs.setString('accountClients', _encodeList(_accountClients.map((c) => c.toJson()))), 'accountClients');
+    await _put(() => prefs.setString('accountJobs', _encodeList(_accountJobs.map((j) => j.toJson()))), 'accountJobs');
+    await _put(() => prefs.setString('accountPayments', _encodeList(_accountPayments.map((p) => p.toJson()))), 'accountPayments');
+    await _put(() => prefs.setString('accountLog', _encodeList(_accountLog.map((e) => e.toJson()))), 'accountLog');
+    await _put(() => prefs.setString('accountTrash', _encodeList(_accountTrash.map((e) => e.toJson()))), 'accountTrash');
+    final backupAt = _accountsBackupAt;
+    if (backupAt != null) {
+      await _put(() => prefs.setString('accountsBackupAt', backupAt), 'accountsBackupAt');
+    }
+    await _put(() => prefs.setString('invoices', _encodeList(_invoices.map((i) => i.toJson()))), 'invoices');
+    await _put(() => prefs.setString('materialsLists', _encodeList(_materialsLists.map((m) => m.toJson()))), 'materialsLists');
+    await _put(() => prefs.setString('themePreference', _themePreference), 'themePreference');
+    await _put(() => prefs.setString('invoiceTitle', _invoiceTitle), 'invoiceTitle');
+    await _put(() => prefs.setString('professionalName', _professionalName), 'professionalName');
+    await _put(() => prefs.setString('professionalPhone', _professionalPhone), 'professionalPhone');
+    await _put(() => prefs.setString('currencySymbol', _currencySymbol), 'currencySymbol');
+    await _put(() => prefs.setBool('showLogoOnInvoice', _showLogoOnInvoice), 'showLogoOnInvoice');
+    final logo = _invoiceLogoBase64;
+    if (logo != null) {
+      await _put(() => prefs.setString('invoiceLogoBase64', logo), 'invoiceLogoBase64');
+    } else {
+      await _put(() => prefs.remove('invoiceLogoBase64'), 'invoiceLogoBase64');
+    }
+    await _put(() => prefs.setString('calcInputs', _encode(_calcInputs)), 'calcInputs');
+    await _put(() => prefs.setString('pointCounts', _encode(_pointCounts)), 'pointCounts');
+    await _put(() => prefs.setString('pointPrices', _encode(_pointPrices)), 'pointPrices');
+    await _put(() => prefs.setString('trainingScores', _encode(_trainingScores)), 'trainingScores');
+    await _put(() => prefs.setString('maintenanceDone', _encode(_maintenanceDone)), 'maintenanceDone');
+    await _put(() => prefs.setString('checklists', _encode(_checklists)), 'checklists');
+    await _put(() => prefs.setString('notes', _encode(_notes)), 'notes');
+    await _put(() => prefs.setString('quizScores', _encode(_quizScores)), 'quizScores');
+    final preRestore = _preRestoreBackup;
+    if (preRestore != null) {
+      await _put(() => prefs.setString('preRestoreBackup', preRestore), 'preRestoreBackup');
+    }
+  }
+
+  /// ترميز JSON مع تعقيم NaN/Infinity (jsonEncode يرمي عليهم).
+  String _encode(Object? value) => jsonEncode(sanitizeJsonValue(value));
+
+  String _encodeList(Iterable<Map<String, dynamic>> items) =>
+      _encode(items.toList());
 
   void setDarkMode(bool value) {
     _darkMode = value;
@@ -647,6 +720,18 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// دمج تقدم مستورد (فصول مكتملة وعلامات) — إضافة بس، مفيش مسح
+  /// لأي حاجة موجودة.
+  void importProgress({
+    required List<String> completed,
+    required List<String> bookmarks,
+  }) {
+    _completedChapters.addAll(completed);
+    _bookmarks.addAll(bookmarks);
+    _save();
+    notifyListeners();
+  }
+
   void toggleBookmark(String id) {
     if (_bookmarks.contains(id)) {
       _bookmarks.remove(id);
@@ -666,7 +751,10 @@ class AppState extends ChangeNotifier {
   }
 
   void setChecklistItem(String id, int index, bool value) {
-    _checklists[id]?[index] = value;
+    final list = _checklists[id];
+    // الفهرس ممكن يطلع بره المدى لو عدد بنود القائمة اتغيّر بين نسختين.
+    if (list == null || index < 0 || index >= list.length) return;
+    list[index] = value;
     _save();
     notifyListeners();
   }
@@ -751,8 +839,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  double? quizScore(String id) => _quizScores[id];
-
   double get averageQuizScore {
     if (_quizScores.isEmpty) return 0;
     final sum = _quizScores.values.fold<double>(0, (a, b) => a + b);
@@ -768,32 +854,52 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// معرّف فريد لمشروع جديد. `newProjectId` بالميلي ثانية، فحفظين في
+  /// نفس الميلي ثانية (دبل تاب أو استيراد) كانوا بياخدوا نفس المعرّف
+  /// ويفتحوا المشروع الغلط — بنضيف لاحقة لو المعرّف مستخدم.
+  String _uniqueProjectId() {
+    var id = newProjectId();
+    var n = 0;
+    while (_savedProjects.any((p) => p.id == id)) {
+      n++;
+      id = '${newProjectId()}_$n';
+    }
+    return id;
+  }
+
   /// حفظ المشروع الحالي في قائمة «مشاريعي» (وينشّطه).
   /// لو مشروع بنفس النوع والغرف والأدوار موجود أصلاً، يُحدَّث
   /// تاريخه (واسمه لو أُعطي اسم جديد) بدل التكرار في القائمة.
   /// ترجع المشروع المحفوظ (الجديد أو المحدَّث).
-  SavedProject saveProject({String? name}) {
+  SavedProject saveProject({String? name, bool asNew = false}) {
     final now = DateTime.now();
     final cleanName = (name ?? '').trim();
-    for (var i = 0; i < _savedProjects.length; i++) {
-      final p = _savedProjects[i];
-      if (p.type == _projectType &&
-          p.rooms == _rooms &&
-          p.floors == _floors) {
-        final updated = p.copyWith(
-          name: cleanName.isEmpty ? p.name : cleanName,
-          lastModified: now,
-          withEarthing: _withEarthing,
-        );
-        _savedProjects[i] = updated;
-        _activeProjectId = updated.id;
-        _save();
-        notifyListeners();
-        return updated;
+    // الحفظ العادي بيحدّث المشروع النشط لو هو نفسه (نفس النوع والغرف
+    // والأدوار). الدمج الصامت بمشروع تاني بنفس المواصفات اتشال: قبل كده
+    // كان مشروعين مختلفين بنفس المواصفات بيتحولوا لواحد.
+    if (!asNew) {
+      final activeIndex = _activeProjectId == null
+          ? -1
+          : _savedProjects.indexWhere((p) => p.id == _activeProjectId);
+      if (activeIndex >= 0) {
+        final p = _savedProjects[activeIndex];
+        if (p.type == _projectType &&
+            p.rooms == _rooms &&
+            p.floors == _floors) {
+          final updated = p.copyWith(
+            name: cleanName.isEmpty ? p.name : cleanName,
+            lastModified: now,
+            withEarthing: _withEarthing,
+          );
+          _savedProjects[activeIndex] = updated;
+          _save();
+          notifyListeners();
+          return updated;
+        }
       }
     }
     final project = SavedProject(
-      id: newProjectId(),
+      id: _uniqueProjectId(),
       name: cleanName.isEmpty
           ? defaultProjectName(_projectType, _rooms, now)
           : cleanName,
@@ -995,6 +1101,26 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// إرجاع غرفة اتمسحت بالتراجع (بنفس المعرّف والنقاط).
+  void restoreCalcRoom(CalcRoom room) {
+    if (_calcRooms.any((r) => r.id == room.id)) return;
+    _calcRooms.add(room);
+    _save();
+    notifyListeners();
+  }
+
+  /// إرجاع بند اتمسح بالتراجع مع أعداده في الغرف (roomId -> عدد).
+  void restoreCalcItem(CalcItem item, Map<String, int> countsByRoom) {
+    if (_calcItems.any((i) => i.id == item.id)) return;
+    _calcItems.add(item);
+    for (final room in _calcRooms) {
+      final count = countsByRoom[room.id] ?? 0;
+      if (count > 0) room.counts[item.id] = count;
+    }
+    _save();
+    notifyListeners();
+  }
+
   void saveCalcMeta(Map<String, dynamic> meta) {
     _calcMeta = Map<String, dynamic>.from(meta);
     _save();
@@ -1056,6 +1182,12 @@ class AppState extends ChangeNotifier {
     final client = _accountClients[index];
     final jobs = jobsForClient(id);
     final payments = paymentsForClient(id);
+    // الفواتير وكشوف الخامات بتروح الأرشيف معاه — قبل كده كانت تفضل
+    // معلقة على معرف عميل مش موجود وتدخل في إجماليات القسم.
+    final clientInvoices =
+        _invoices.where((i) => i.clientId == id).toList();
+    final clientMaterials =
+        _materialsLists.where((m) => m.clientId == id).toList();
     _accountTrash.insert(
       0,
       TrashEntry(
@@ -1065,6 +1197,8 @@ class AppState extends ChangeNotifier {
           'client': client.toJson(),
           'jobs': jobs.map((j) => j.toJson()).toList(),
           'payments': payments.map((p) => p.toJson()).toList(),
+          'invoices': clientInvoices.map((i) => i.toJson()).toList(),
+          'materials': clientMaterials.map((m) => m.toJson()).toList(),
         },
         deletedAt: DateTime.now().toIso8601String(),
       ),
@@ -1072,6 +1206,8 @@ class AppState extends ChangeNotifier {
     _accountClients.removeAt(index);
     _accountJobs.removeWhere((j) => j.clientId == id);
     _accountPayments.removeWhere((p) => p.clientId == id);
+    _invoices.removeWhere((i) => i.clientId == id);
+    _materialsLists.removeWhere((m) => m.clientId == id);
     _logChange(id, 'تم حذف العميل «${client.name}» (نُقل للأرشيف)');
     _save();
     notifyListeners();
@@ -1202,9 +1338,19 @@ class AppState extends ChangeNotifier {
           .whereType<Map<String, dynamic>>()
           .map(AccountPayment.fromJson)
           .toList();
+      final invoices = (entry.data['invoices'] as List? ?? <dynamic>[])
+          .whereType<Map<String, dynamic>>()
+          .map(Invoice.fromJson)
+          .toList();
+      final materials = (entry.data['materials'] as List? ?? <dynamic>[])
+          .whereType<Map<String, dynamic>>()
+          .map(MaterialsList.fromJson)
+          .toList();
       _accountClients.insert(0, client);
       _accountJobs.insertAll(0, jobs);
       _accountPayments.insertAll(0, payments);
+      _invoices.insertAll(0, invoices);
+      _materialsLists.insertAll(0, materials);
       _logChange(client.id, 'تمت استعادة العميل «${client.name}» من الأرشيف');
     } else if (entry.kind == 'job') {
       final jobJson = entry.data['job'];
@@ -1411,6 +1557,9 @@ class AppState extends ChangeNotifier {
   /// تُستدعى فقط بعد تحقق صارم من الملف (parseFullBackup)
   /// وتأكيد واضح من المستخدم — البيانات الحالية تُفقد.
   void restoreFullBackup(FullBackupData data) {
+    // نسخة أمان من البيانات الحالية قبل الاستبدال: استعادة ملف غلط
+    // بقت قابلة للتراجع بدل ما تضيع البيانات نهائياً.
+    _preRestoreBackup = fullBackupJsonString();
     _accountClients = List<AccountClient>.from(data.clients);
     _accountJobs = List<ClientJob>.from(data.jobs);
     _accountPayments = List<AccountPayment>.from(data.payments);
@@ -1480,6 +1629,21 @@ class AppState extends ChangeNotifier {
     _logChange('', 'تمت استعادة نسخة احتياطية كاملة (استبدال)');
     _save();
     notifyListeners();
+  }
+
+  /// نص النسخة الاحتياطية اللي كانت قبل آخر استعادة (null لو مفيش).
+  String? get preRestoreBackup => _preRestoreBackup;
+
+  /// يرجع البيانات اللي كانت قبل آخر استعادة كاملة.
+  /// ترجع false لو مفيش نسخة محفوظة أو كانت تالفة.
+  bool restorePreRestoreBackup() {
+    final raw = _preRestoreBackup;
+    if (raw == null) return false;
+    final parsed = parseFullBackup(raw);
+    if (parsed == null) return false;
+    _preRestoreBackup = null;
+    restoreFullBackup(parsed);
+    return true;
   }
 
   // --- الفواتير وكشوف الخامات ---

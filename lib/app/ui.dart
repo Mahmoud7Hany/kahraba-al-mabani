@@ -4,6 +4,7 @@
 // كل المكوّنات هنا تعمل في الفاتح والليلي، ولا تحذف أي عنصر موجود.
 import 'package:flutter/material.dart';
 import 'theme.dart';
+import '../core/backup.dart';
 import '../core/brand.dart';
 
 /// مساعدات ألوان التصميم (فاتح/ليلي) في مكان واحد.
@@ -665,3 +666,38 @@ class ThinProgress extends StatelessWidget {
     );
   }
 }
+
+/// حوار «عناصر يتيمة» بعد قراءة نسخة احتياطية: بيقول للمستخدم
+/// بالأرقام قد إيه عنصر بيشاور على عميل أو شغلانة مش موجودة،
+/// وبيرجع true لو وافق على التنظيف، وfalse لو قال «سيبهم زي ما هم»،
+/// وnull لو قفل الحوار (يعني العملية تتوقف).
+Future<bool?> askPruneOrphans(BuildContext context, BackupOrphans orphans) =>
+    showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('في عناصر يتيمة في الملف'),
+        content: SingleChildScrollView(
+          child: Text(
+            'فيه ${orphans.total} عنصر بيتيم — بيشاور على عميل أو '
+            'شغلانة مش موجودة في نفس الملف:\n'
+            '• ${orphans.jobs} شغلانة\n'
+            '• ${orphans.payments} دفعة\n'
+            '• ${orphans.invoices} فاتورة\n'
+            '• ${orphans.materials} كشف خامات\n\n'
+            'لو نضفتهم: العنصر اللي عميله مش موجود بيتشال، واللي '
+            'شغلانته بس هي المش موجودة يفضل من غير ربط، ومفيش مبلغ '
+            'بيتشال إلا لو مفيش له صاحب خالص.',
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('سيبهم زي ما هم'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('نضّفهم'),
+          ),
+        ],
+      ),
+    );

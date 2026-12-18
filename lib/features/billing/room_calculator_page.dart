@@ -89,9 +89,15 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
       key,
       () => TextEditingController(text: qty > 0 ? '$qty' : ''),
     );
-    if (controller.text != (qty > 0 ? '$qty' : '') &&
-        !_qtyFocusHas(key)) {
-      controller.text = qty > 0 ? '$qty' : '';
+    final wanted = qty > 0 ? '$qty' : '';
+    // التزامن بعد الإطار: تعديل نص كنترولر جوه build بيعمل
+    // markNeedsBuild أثناء البناء.
+    if (controller.text != wanted && !_qtyFocusHas(key)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_qtyFocusHas(key) && controller.text != wanted) {
+          controller.text = wanted;
+        }
+      });
     }
     return controller;
   }
@@ -282,26 +288,35 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
   void _loadSample() {
     final state = widget.state;
     if (state.calcRooms.isNotEmpty) return;
+    // المثال بيربط بأسماء البنود الموجودة فعلاً — لو المستخدم مسح بند
+    // افتراضي ما نكتبش أعداد لمعرّف مش موجود (كانت بتختفي بصمت).
+    final idByName = <String, String>{
+      for (final item in state.calcItems) item.name: item.id,
+    };
     final sala = state.addCalcRoom('صالة');
     final kitchen = state.addCalcRoom('مطبخ');
-    void setCounts(CalcRoom room, Map<String, int> counts) {
-      final next = Map<String, int>.from(room.counts)..addAll(counts);
+    void setCounts(CalcRoom room, Map<String, int> wanted) {
+      final next = Map<String, int>.from(room.counts);
+      wanted.forEach((name, count) {
+        final id = idByName[name];
+        if (id != null) next[id] = count;
+      });
       state.updateCalcRoom(
           CalcRoom(id: room.id, name: room.name, counts: next));
     }
 
     setCounts(sala, <String, int>{
-      'c1': 4,
-      'c2': 6,
-      'c3': 1,
-      'c7': 1,
-      'c8': 4,
+      'نقطة إنارة': 4,
+      'نقطة بريزة': 6,
+      'نقطة بريزة قوى': 1,
+      'نقطة مروحة سقف': 1,
+      'سبوت / إضاءة مخفية': 4,
     });
     setCounts(kitchen, <String, int>{
-      'c1': 2,
-      'c2': 4,
-      'c3': 2,
-      'c6': 1,
+      'نقطة إنارة': 2,
+      'نقطة بريزة': 4,
+      'نقطة بريزة قوى': 2,
+      'نقطة سخان': 1,
     });
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
@@ -727,9 +742,27 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
                   onPressed: () async {
                     final confirmed = await _confirmDelete(
                         'تمسح الغرفة «${room.name}» بكل نقاطها؟');
-                    if (confirmed) {
+                    if (confirmed && mounted) {
+                      // نسخة من الغرفة قبل المسح عشان زر «تراجع».
+                      final backup = CalcRoom(
+                        id: room.id,
+                        name: room.name,
+                        counts: Map<String, int>.from(room.counts),
+                      );
                       widget.state.deleteCalcRoom(room.id);
                       setState(() {});
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('اتمسحت الغرفة «${backup.name}»'),
+                          action: SnackBarAction(
+                            label: 'تراجع',
+                            onPressed: () {
+                              widget.state.restoreCalcRoom(backup);
+                              setState(() {});
+                            },
+                          ),
+                        ),
+                      );
                     }
                   },
                 ),
@@ -855,9 +888,28 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
                   onPressed: () async {
                     final confirmed = await _confirmDelete(
                         'تمسح البند «${item.name}» من كل الغرف؟');
-                    if (confirmed) {
+                    if (confirmed && mounted) {
+                      // نسخة من البند وأعداده في الغرف قبل المسح.
+                      final countsByRoom = <String, int>{
+                        for (final r in widget.state.calcRooms)
+                          r.id: r.counts[item.id] ?? 0,
+                      };
+                      final backup = item.copyWith();
                       widget.state.deleteCalcItem(item.id);
                       setState(() {});
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('اتمسح البند «${backup.name}»'),
+                          action: SnackBarAction(
+                            label: 'تراجع',
+                            onPressed: () {
+                              widget.state
+                                  .restoreCalcItem(backup, countsByRoom);
+                              setState(() {});
+                            },
+                          ),
+                        ),
+                      );
                     }
                   },
                 ),
@@ -875,11 +927,17 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
                     ),
                     onChanged: (value) {
                       final price = double.tryParse(value);
-                      if (price != null) {
-                        widget.state.updateCalcItem(
-                            item.copyWith(currentPrice: price));
-                        setState(() {});
+                      if (price == null) return;
+                      if (price < 0) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text('السعر ما ينفعش يكون بالسالب')),
+                        );
+                        return;
                       }
+                      widget.state.updateCalcItem(
+                          item.copyWith(currentPrice: price));
+                      setState(() {});
                     },
                   ),
                 ),
@@ -904,10 +962,16 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
                         ));
                       } else {
                         final price = double.tryParse(value);
-                        if (price != null) {
-                          widget.state.updateCalcItem(
-                              item.copyWith(oldPrice: price));
+                        if (price == null) return;
+                        if (price < 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content: Text('السعر ما ينفعش يكون بالسالب')),
+                          );
+                          return;
                         }
+                        widget.state.updateCalcItem(
+                            item.copyWith(oldPrice: price));
                       }
                       setState(() {});
                     },

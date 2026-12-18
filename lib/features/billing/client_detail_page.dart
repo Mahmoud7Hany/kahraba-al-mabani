@@ -35,6 +35,17 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
   late final TextEditingController _notesController;
   bool _busy = false;
 
+  /// كنترولرز الحوارات (شغلانة/اتفاق). بتتعمل هنا وبتتكنسل في dispose
+  /// بتاع الصفحة — مش بعد await showDialog، لأن الحوار لسه بيتقفل
+  /// بأنيميشن والحقول لسه مربوطة بيها (كانت بتوقع used after disposed).
+  final List<TextEditingController> _dialogControllers =
+      <TextEditingController>[];
+
+  TextEditingController _own(TextEditingController controller) {
+    _dialogControllers.add(controller);
+    return controller;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -51,6 +62,9 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
     _phoneController.dispose();
     _addressController.dispose();
     _notesController.dispose();
+    for (final c in _dialogControllers) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -137,6 +151,9 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
         materialsTotalFor(client.id, state.materialsLists);
     final collected = paidTotalFor(payments);
     final remaining = remainingFor(agreed, collected);
+    // الزيادة المدفوعة فوق المتفق عليه (كانت بتختفي لأن المتبقي
+    // بيتقص عند صفر).
+    final overpaid = overpaidFor(agreed, collected);
     final materials = state.materialsLists
         .where((m) => m.clientId == client.id)
         .toList();
@@ -213,6 +230,11 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
                       fontSize: 17,
                     ),
                   ),
+                  if (overpaid > 0)
+                    Text(
+                      'مدفوع زيادة: ${formatMoney(overpaid, symbol: state.currencySymbol)}',
+                      style: const TextStyle(color: Colors.white),
+                    ),
                 ],
               ),
             ),
@@ -586,15 +608,15 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
   Future<void> _editJobDialog(ClientJob? existing) async {
     final state = widget.state;
     final descController =
-        TextEditingController(text: existing?.description ?? '');
-    final priceController = TextEditingController(
+        _own(TextEditingController(text: existing?.description ?? ''));
+    final priceController = _own(TextEditingController(
         text: existing == null
             ? ''
             : existing.agreedPrice.toStringAsFixed(
                 existing.agreedPrice.truncateToDouble() ==
                         existing.agreedPrice
                     ? 0
-                    : 2));
+                    : 2)));
     var date = existing?.date ?? todayIso();
     var type = existing?.type ?? JobType.finishing;
     var status = existing?.status ?? JobStatus.ongoing;
@@ -691,15 +713,9 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
         ),
       ),
     );
-    if (saved != true) {
-      descController.dispose();
-      priceController.dispose();
-      return;
-    }
+    if (saved != true) return;
     final desc = descController.text.trim();
     final price = double.tryParse(priceController.text) ?? 0;
-    descController.dispose();
-    priceController.dispose();
     if (desc.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -735,7 +751,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
   }
 
   Future<void> _addAgreementDialog() async {
-    final textController = TextEditingController();
+    final textController = _own(TextEditingController());
     var date = todayIso();
     final saved = await showDialog<bool>(
       context: context,
@@ -789,7 +805,6 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
       ),
     );
     final text = textController.text.trim();
-    textController.dispose();
     if (saved == true && text.isNotEmpty) {
       widget.state.addClientAgreement(
         _client.id,

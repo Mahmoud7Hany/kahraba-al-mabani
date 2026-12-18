@@ -77,11 +77,15 @@ class CalcField {
     this.unit = '',
     this.def = 0,
     this.options,
+    this.positive = false,
   });
   final String key;
   final String label;
   final String unit;
   final double def;
+
+  /// الحقل لازم يكون أكبر من صفر (مقام في معادلة) — الصفر مرفوض.
+  final bool positive;
   /// إن وُجدت فالحقل قائمة اختيار، والقيم هي الأرقام المقابلة للخيارات.
   final List<(String, double)>? options;
 }
@@ -120,6 +124,8 @@ const String _safetyNote =
     'النتيجة استرشادية. الاعتماد النهائي على الكود المصري والمعايير والمهندس المسؤول عن الموقع.';
 
 String _fmt(double v, [int digits = 2]) {
+  // أي قيمة غير منتهية (قسمة على صفر أو NaN) تظهر شرطة بدل Infinity.
+  if (!v.isFinite) return '—';
   final s = v.toStringAsFixed(digits);
   // تعديل 18/12/2026 (إصلاح عيب عرض): القص كان بيشيل أصفار أي رقم صحيح،
   // فـ 450 واط كانت تظهر «45 واط» و2000 «2». بنقص الأصفار العشرية بس.
@@ -137,6 +143,16 @@ String breakerCurveFor(int typeIndex) => switch (typeIndex) {
       2 => 'D (موتور بتيار بدء عالي)',
       _ => 'C (برايز واستخدام عام)',
     };
+
+/// هل القيمة صالحة كمقام في قسمة؟
+bool isPositiveInput(double v) => v.isFinite && v > 0;
+
+/// نتيجة موحّدة لمُدخل غير صالح (بدل Infinity أو NaN أو استثناء).
+CalcResult invalidInput(String fieldLabel) => CalcResult(
+      lines: const <String>['مش هينفع نحسب — في قيمة لازم تتعدّل'],
+      steps: <String>['الحقل «$fieldLabel» لازم يكون أكبر من صفر.'],
+      warning: _safetyNote,
+    );
 
 /// كل الحاسبات الـ15.
 final List<CalculatorDef> allCalculators = <CalculatorDef>[
@@ -193,7 +209,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
         ],
         def: 220,
       ),
-      CalcField(key: 'pf', label: 'معامل القدرة', def: 0.9),
+      CalcField(key: 'pf', label: 'معامل القدرة', def: 0.9, positive: true),
       CalcField(key: 'hours', label: 'ساعات التشغيل يومياً', def: 8),
       CalcField(key: 'price', label: 'سعر الكيلوواط ساعة (جنيه)', def: 2),
     ],
@@ -206,6 +222,7 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
           v['fan']! * 75;
       final voltage = v['phase']!;
       final pf = v['pf']!;
+      if (!isPositiveInput(pf)) return invalidInput('معامل القدرة');
       final current = voltage == 220
           ? loadCurrentSingle(total, voltage, pf)
           : loadCurrentThree(total, voltage, pf);
@@ -379,6 +396,8 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
       final len = v['len']!;
       final section = v['section']!;
       final voltage = v['phase']!;
+      if (!isPositiveInput(i)) return invalidInput('التيار');
+      if (!isPositiveInput(section)) return invalidInput('مقطع السلك');
       final vd = voltage == 220
           ? voltageDropSingle(len, i, section)
           : voltageDropThree(len, i, section);
@@ -642,11 +661,22 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
         ],
         def: 300,
       ),
-      CalcField(key: 'efficacy', label: 'كفاءة اللمبة', unit: 'لومن/واط', def: 100),
-      CalcField(key: 'util', label: 'معامل الاستفادة', def: 0.6),
-      CalcField(key: 'maint', label: 'معامل الصيانة', def: 0.8),
+      CalcField(
+          key: 'efficacy',
+          label: 'كفاءة اللمبة',
+          unit: 'لومن/واط',
+          def: 100,
+          positive: true),
+      CalcField(key: 'util', label: 'معامل الاستفادة', def: 0.6, positive: true),
+      CalcField(key: 'maint', label: 'معامل الصيانة', def: 0.8, positive: true),
     ],
     compute: (v) {
+      if (!isPositiveInput(v['util']!) || !isPositiveInput(v['maint']!)) {
+        return invalidInput('معامل الاستفادة ومعامل الصيانة');
+      }
+      if (!isPositiveInput(v['efficacy']!)) {
+        return invalidInput('كفاءة اللمبة');
+      }
       final lumens = lumenRequired(
           v['area']!, v['lux']!, v['util']!, v['maint']!);
       final units = (lumens / 800).ceil();
@@ -685,10 +715,13 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
         ],
         def: 24,
       ),
-      CalcField(key: 'eff', label: 'كفاءة الإنفرتر', def: 0.85),
-      CalcField(key: 'dod', label: 'عمق التفريغ', def: 0.5),
+      CalcField(key: 'eff', label: 'كفاءة الإنفرتر', def: 0.85, positive: true),
+      CalcField(key: 'dod', label: 'عمق التفريغ', def: 0.5, positive: true),
     ],
     compute: (v) {
+      if (!isPositiveInput(v['eff']!) || !isPositiveInput(v['dod']!)) {
+        return invalidInput('كفاءة الإنفرتر وعمق التفريغ');
+      }
       final energy = v['load']! * v['hours']!;
       final ah = energy / (v['volt']! * v['eff']! * v['dod']!);
       final series = (v['volt']! / 12).round();
@@ -717,9 +750,19 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     desc: 'قدرة الألواح وعددها وسعة البطاريات ومقاس الإنفرتر',
     fields: const <CalcField>[
       CalcField(key: 'kwh', label: 'الاستهلاك اليومي', unit: 'كيلوواط ساعة', def: 5),
-      CalcField(key: 'sun', label: 'ساعات الشمس الفعلية', unit: 'ساعة', def: 5),
-      CalcField(key: 'eff', label: 'كفاءة النظام', def: 0.75),
-      CalcField(key: 'panel', label: 'قدرة اللوح الواحد', unit: 'واط', def: 450),
+      CalcField(
+          key: 'sun',
+          label: 'ساعات الشمس الفعلية',
+          unit: 'ساعة',
+          def: 5,
+          positive: true),
+      CalcField(key: 'eff', label: 'كفاءة النظام', def: 0.75, positive: true),
+      CalcField(
+          key: 'panel',
+          label: 'قدرة اللوح الواحد',
+          unit: 'واط',
+          def: 450,
+          positive: true),
       // تعديل 18/12/2026 (تصحيح خطأ): الإنفرتر بيتحدد بأقصى حمل متزامن
       // (مش بقدرة الألواح)، والبطارية بجهد النظام اللي المستخدم يختاره.
       CalcField(key: 'maxload', label: 'أقصى حمل متزامن', unit: 'واط', def: 2000),
@@ -735,6 +778,12 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
       ),
     ],
     compute: (v) {
+      if (!isPositiveInput(v['sun']!) || !isPositiveInput(v['eff']!)) {
+        return invalidInput('ساعات الشمس وكفاءة النظام');
+      }
+      if (!isPositiveInput(v['panel']!)) {
+        return invalidInput('قدرة اللوح الواحد');
+      }
       final kwp = v['kwh']! / (v['sun']! * v['eff']!);
       final panels = (kwp * 1000 / v['panel']!).ceil();
       // البطارية على جهد النظام المختار وكفاءة الإنفرتر وعمق تفريغ 50%.
@@ -769,9 +818,10 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
       CalcField(key: 'kw', label: 'إجمالي الأحمال', unit: 'كيلوواط', def: 10),
       CalcField(key: 'motor', label: 'قدرة أكبر موتور', unit: 'كيلوواط', def: 3),
       CalcField(key: 'start', label: 'معامل تيار البدء', def: 3),
-      CalcField(key: 'pf', label: 'معامل القدرة', def: 0.85),
+      CalcField(key: 'pf', label: 'معامل القدرة', def: 0.85, positive: true),
     ],
     compute: (v) {
+      if (!isPositiveInput(v['pf']!)) return invalidInput('معامل القدرة');
       final base = v['kw']! / v['pf']!;
       final motorExtra =
           v['motor']! * (v['start']! - 1) / v['pf']!;
@@ -798,9 +848,16 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     category: 'تأريض',
     desc: 'مقاومة قضيب التأريض والقضبان المتوازية',
     fields: const <CalcField>[
-      CalcField(key: 'rho', label: 'مقاومية التربة', unit: 'أوم·م', def: 100),
-      CalcField(key: 'len', label: 'طول القضيب', unit: 'متر', def: 3),
-      CalcField(key: 'dia', label: 'قطر القضيب', unit: 'مم', def: 16),
+      CalcField(
+          key: 'rho',
+          label: 'مقاومية التربة',
+          unit: 'أوم·م',
+          def: 100,
+          positive: true),
+      CalcField(
+          key: 'len', label: 'طول القضيب', unit: 'متر', def: 3, positive: true),
+      CalcField(
+          key: 'dia', label: 'قطر القضيب', unit: 'مم', def: 16, positive: true),
       CalcField(
         key: 'count',
         label: 'عدد القضبان',
@@ -814,6 +871,9 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
       ),
     ],
     compute: (v) {
+      if (!isPositiveInput(v['len']!)) return invalidInput('طول القضيب');
+      if (!isPositiveInput(v['dia']!)) return invalidInput('قطر القضيب');
+      if (!isPositiveInput(v['rho']!)) return invalidInput('مقاومية التربة');
       final single = earthingResistance(v['rho']!, v['len']!, v['dia']! / 1000);
       final factor = switch (v['count']!.toInt()) {
         2 => 0.55,
@@ -848,11 +908,24 @@ final List<CalculatorDef> allCalculators = <CalculatorDef>[
     desc: 'بيحسب الكيلوفار المطلوب لتحسين معامل القدرة',
     fields: const <CalcField>[
       CalcField(key: 'kw', label: 'القدرة الفعالة', unit: 'كيلوواط', def: 10),
-      CalcField(key: 'cos1', label: 'معامل القدرة الحالي', def: 0.8),
-      CalcField(key: 'cos2', label: 'معامل القدرة المستهدف', def: 0.95),
+      CalcField(
+          key: 'cos1', label: 'معامل القدرة الحالي', def: 0.8, positive: true),
+      CalcField(
+          key: 'cos2',
+          label: 'معامل القدرة المستهدف',
+          def: 0.95,
+          positive: true),
     ],
     compute: (v) {
-      final kvar = powerFactorKvar(v['kw']!, v['cos1']!, v['cos2']!);
+      final c1 = v['cos1']!;
+      final c2 = v['cos2']!;
+      if (!isPositiveInput(c1) || c1 > 1) {
+        return invalidInput('معامل القدرة الحالي (بين 0 و1)');
+      }
+      if (!isPositiveInput(c2) || c2 > 1) {
+        return invalidInput('معامل القدرة المستهدف (بين 0 و1)');
+      }
+      final kvar = powerFactorKvar(v['kw']!, c1, c2);
       return CalcResult(
         lines: <String>[
           'المكثفات المطلوبة = ${_fmt(kvar)} kVAr',

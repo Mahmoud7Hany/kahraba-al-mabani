@@ -509,19 +509,37 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     super.dispose();
   }
 
+  /// أي تغيير في المدخلات يلغي نتيجة قديمة كانت معروضة (كانت تفضل
+  /// مكتوبة كأنها نتيجة المدخلات الجديدة).
+  void _invalidateResult() {
+    if (_error == null && _result == null) return;
+    setState(() {
+      _error = null;
+      _result = null;
+    });
+  }
+
   void _compute() {
     final values = <String, double>{};
     for (final field in widget.def.fields) {
       if (field.options != null) {
         values[field.key] = _selectValues[field.key] ?? field.def;
       } else {
-        final parsed = double.tryParse(_controllers[field.key]!.text);
-        if (parsed == null) {
+        final parsed = double.tryParse(_controllers[field.key]!.text.trim());
+        // NaN وInfinity بيعدّوا من tryParse — ممنوعين في أي حساب.
+        if (parsed == null || !parsed.isFinite) {
           setState(() => _error = 'أدخل رقماً صحيحاً في حقل "${field.label}"');
           return;
         }
         if (parsed < 0) {
           setState(() => _error = 'القيمة في حقل "${field.label}" لا تكون سالبة');
+          return;
+        }
+        // الحقول اللي بتتقسم عليها لازم تكون أكبر من صفر وإلا النتيجة
+        // بتبقى Infinity أو الحاسبة بتقع.
+        if (field.positive && parsed <= 0) {
+          setState(() =>
+              _error = 'الحقل "${field.label}" لازم يكون أكبر من صفر');
           return;
         }
         values[field.key] = parsed;
@@ -613,8 +631,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                             child: Text(o.$1),
                           ))
                       .toList(),
-                  onChanged: (value) => setState(
-                      () => _selectValues[field.key] = value ?? field.def),
+                  onChanged: (value) {
+                    setState(() => _selectValues[field.key] = value ?? field.def);
+                    _invalidateResult();
+                  },
                 ),
               );
             }
@@ -623,6 +643,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               child: TextField(
                 controller: _controllers[field.key],
                 keyboardType: TextInputType.number,
+                onChanged: (_) => _invalidateResult(),
                 decoration: InputDecoration(
                   labelText: field.label,
                   suffixText: field.unit,

@@ -1,7 +1,8 @@
 // projects_test.dart — اختبارات المشاريع المحفوظة («مشاريعي»)
 // نموذج SavedProject (JSON ذهاب وعودة + تحليل متسامح)، ودوال
-// AppState: حفظ/فتح/حذف، وتحديث التاريخ بدل التكرار، وحذف
-// المشروع النشط يفك التنشيط، واختيار التأريض وحفظه.
+// AppState: حفظ/فتح/حذف، وتحديث المشروع النشط بدل التكرار،
+// والحفظ كنسخة جديدة، وحذف المشروع النشط يفك التنشيط،
+// واختيار التأريض وحفظه.
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -118,11 +119,76 @@ void main() {
       expect(state.activeProjectId, first.id);
       expect(state.activeProject?.name, 'شقتي');
 
+      // الحفظ العادي بيحدّث المشروع النشط نفسه (مش بينشئ نسخة).
       final second = state.saveProject(name: 'شقتي الجديدة');
       expect(state.savedProjects.length, 1);
       expect(second.id, first.id);
       expect(second.name, 'شقتي الجديدة');
       expect(state.activeProject?.name, 'شقتي الجديدة');
+    });
+
+    test('مفيش دمج صامت: الحفظ بمواصفات مش بتاعة النشط بيعمل مشروع جديد',
+        () async {
+      final state = await _freshState();
+      state.setProject('apartment', 3, 1);
+      final apt = state.saveProject(name: 'شقة المعادي');
+      state.setProject('house', 4, 2);
+      final house = state.saveProject(name: 'بيت الشيخ زايد');
+      // رجعنا لمواصفات الشقة الأولى من غير ما نفتحها: الحفظ بيعمل
+      // مشروع تالت — الشقة الأولى ما بتتلمسش.
+      state.setProject('apartment', 3, 1);
+      final third = state.saveProject(name: 'شقة تانية');
+      expect(state.savedProjects.length, 3);
+      expect(third.id, isNot(apt.id));
+      expect(third.id, isNot(house.id));
+      expect(state.savedProjects.firstWhere((p) => p.id == apt.id).name,
+          'شقة المعادي');
+      expect(state.savedProjects.firstWhere((p) => p.id == house.id).name,
+          'بيت الشيخ زايد');
+    });
+
+    test('حفظ كنسخة جديدة بيعمل معرّف جديد بنفس المواصفات', () async {
+      final state = await _freshState();
+      state.setProject('apartment', 3, 1);
+      final first = state.saveProject(name: 'شقة أولى');
+      final second = state.saveProject(name: 'شقة تانية', asNew: true);
+      expect(state.savedProjects.length, 2);
+      expect(second.id, isNot(first.id));
+      expect(second.name, 'شقة تانية');
+      expect(state.activeProjectId, second.id);
+      // بعد كده الحفظ العادي بيحدّث النسخة الجديدة (النشطة) بس.
+      final third = state.saveProject(name: 'شقة تانية معدلة');
+      expect(third.id, second.id);
+      expect(state.savedProjects.length, 2);
+      expect(state.savedProjects.firstWhere((p) => p.id == first.id).name,
+          'شقة أولى');
+    });
+
+    test('فتح مشروع معيّن وحفظه يحدّثه هو مش التاني اللي بنفس المواصفات',
+        () async {
+      final state = await _freshState();
+      state.setProject('apartment', 3, 1);
+      final a = state.saveProject(name: 'شقة أ');
+      final b = state.saveProject(name: 'شقة ب', asNew: true);
+      expect(state.activeProjectId, b.id);
+      expect(state.openProject(a.id), true);
+      final again = state.saveProject(name: 'شقة أ معدلة');
+      expect(again.id, a.id);
+      expect(state.savedProjects.length, 2);
+      expect(state.savedProjects.firstWhere((p) => p.id == b.id).name,
+          'شقة ب');
+    });
+
+    test('حفظين ورا بعض في نفس اللحظة بياخدوا معرّفات مختلفة', () async {
+      // المعرّف كان بالميلي ثانية، فحفظين في نفس اللحظة كانوا
+      // بيتلخبطوا على نفس المشروع.
+      final state = await _freshState();
+      state.setProject('apartment', 3, 1);
+      final a = state.saveProject(name: 'أ');
+      final b = state.saveProject(name: 'ب', asNew: true);
+      final c = state.saveProject(name: 'ج', asNew: true);
+      expect(<String>{a.id, b.id, c.id}.length, 3);
+      expect(state.savedProjects.length, 3);
     });
 
     test('حفظ مشروع باسم فارغ يستخدم الاسم المشتق', () async {

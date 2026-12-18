@@ -41,6 +41,10 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
   final TextEditingController _jobDescController = TextEditingController();
   Set<String> _selectedRoomIds = <String>{};
   final List<InvoiceLine> _itemLines = <InvoiceLine>[];
+
+  /// مفتاح ثابت لكل بند منفصل: بدون كده حذف صف بيعمل إزاحة لنصوص
+  /// الصفوف اللي بعده (TextFormField بيحفظ حالته بالفهرس).
+  final List<String> _itemKeys = <String>[];
   JobType _jobType = JobType.finishing;
   bool _agreedEdited = false;
   bool _jobDescEdited = false;
@@ -52,6 +56,11 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
     _invoiceDate = todayIso();
     _selectedRoomIds =
         widget.state.calcRooms.map((r) => r.id).toSet();
+    // القيم الافتراضية بتتحسب بعد أول إطار — ممنوع نكتب في كنترولر
+    // أثناء build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncAgreedDefault();
+    });
   }
 
   @override
@@ -161,7 +170,6 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
 
   @override
   Widget build(BuildContext context) {
-    _syncAgreedDefault();
     final state = widget.state;
     return Scaffold(
       appBar: const BrandAppBar(showBack: true, title: 'فاتورة جديدة'),
@@ -495,12 +503,14 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                     body: RoomCalculatorPage(state: state),
                   ),
                 ),
-              ).then((_) => setState(() {
-                    _selectedRoomIds =
-                        _selectedRoomIds.union(state.calcRooms
-                            .map((r) => r.id)
-                            .toSet());
-                  })),
+              ).then((_) {
+                if (!mounted) return;
+                setState(() {
+                  _selectedRoomIds = _selectedRoomIds.union(
+                      state.calcRooms.map((r) => r.id).toSet());
+                });
+                _syncAgreedDefault();
+              }),
               icon: const Icon(Icons.home_work),
               label: const IgnorePointer(child: Text('فتح حاسب الغرف للتعديل')),
             ),
@@ -521,6 +531,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
           final index = entry.key;
           final line = entry.value;
           return Card(
+            key: ValueKey<String>(_itemKeys[index]),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -547,8 +558,11 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                       IconButton(
                         icon: const Icon(Icons.delete_outline,
                             color: AppColors.danger),
-                        onPressed: () => setState(
-                            () => _itemLines.removeAt(index)),
+                        onPressed: () => setState(() {
+                          _itemLines.removeAt(index);
+                          _itemKeys.removeAt(index);
+                          _syncAgreedDefault();
+                        }),
                       ),
                     ],
                   ),

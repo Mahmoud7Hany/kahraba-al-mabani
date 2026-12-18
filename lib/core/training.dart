@@ -570,5 +570,3 @@ const List<TrainingQuizQuestion> trainingQuiz = <TrainingQuizQuestion>[
 ];
 
 /// مسافة بين نقطتين (لأي حسابات هندسية مستقبلية في التدريب).
-double nodeDistance(WireNode a, WireNode b) =>
-    math.sqrt(math.pow(a.x - b.x, 2) + math.pow(a.y - b.y, 2));

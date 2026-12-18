@@ -75,19 +75,25 @@ class _BillingPageState extends State<BillingPage> {
     super.dispose();
   }
 
+  /// أسعار النقط. الحقل الفاضي = صفر (مش السعر الافتراضي) — قبل كده
+  /// كان بيحسب بسعر مش مكتوب على الشاشة فيطلع إجمالي غلط.
   Map<String, double> get _prices {
     final map = <String, double>{};
     for (final type in pointTypes) {
-      map[type.id] = double.tryParse(_priceControllers[type.id]!.text) ??
-          type.defaultPrice;
+      final text = _priceControllers[type.id]!.text.trim();
+      map[type.id] = text.isEmpty ? 0 : (double.tryParse(text) ?? 0);
     }
     return map;
   }
 
+  /// في سعر نقطة فاضي؟ (بيتعرض تنبيه تحت الجدول).
+  bool get _hasEmptyPrice => pointTypes.any(
+      (t) => _priceControllers[t.id]!.text.trim().isEmpty);
+
   double get _laborTotal =>
       pointsTotal(widget.state.pointCounts, _prices);
 
-  void _useProjectEstimate() {
+  Future<void> _useProjectEstimate() async {
     if (widget.state.projectType.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -95,6 +101,30 @@ class _BillingPageState extends State<BillingPage> {
         ),
       );
       return;
+    }
+    // أعداد النقط المحفوظة بتتكتب فوق — نأكد الأول (كانت بتتمسح
+    // بضغطة واحدة من غير ما المستخدم ياخد باله).
+    final existing = widget.state.pointCounts.values.any((c) => c > 0);
+    if (existing) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('تعبئة عدد النقط من المشروع؟'),
+          content: const Text(
+              'الأعداد اللي انت كاتبها هتتستبدل بتقدير المشروع.'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('استبدل'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
     }
     final estimate = pointsFromProject(
       widget.state.projectType,
@@ -104,6 +134,7 @@ class _BillingPageState extends State<BillingPage> {
     setState(() {
       estimate.forEach((id, count) => widget.state.setPointCount(id, count));
     });
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('تم تعبئة عدد النقط من تقدير مشروعك')),
     );
@@ -394,6 +425,13 @@ class _BillingPageState extends State<BillingPage> {
                       fontSize: 18,
                     ),
                   ),
+                  if (_hasEmptyPrice) ...<Widget>[
+                    const SizedBox(height: 6),
+                    const Text(
+                      'في سعر نقطة فاضي — بيتحسب صفر. اكتب سعر كل نوع.',
+                      style: TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                  ],
                 ],
               ),
             ),

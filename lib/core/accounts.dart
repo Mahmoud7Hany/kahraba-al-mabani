@@ -8,6 +8,7 @@
 // التغييرات. لا تُمسح بيانات مستخدم أبداً إلا بهذه الآلية.
 import 'dart:convert';
 import 'calculator.dart';
+import 'normalize.dart';
 
 /// مدة الأرشيف: المحذوفات قابلة للاستعادة 30 يوماً ثم تُمسح نهائياً.
 const int trashRetentionDays = 30;
@@ -527,6 +528,11 @@ double paidTotalFor(List<AccountPayment> payments) =>
 double remainingFor(double agreed, double paid) =>
     (agreed - paid).clamp(0, double.infinity);
 
+/// الزيادة المدفوعة فوق المتفق عليه (صفر لو ما فيش زيادة).
+/// كانت بتضيع لأن المتبقي بيتقص عند صفر — دلوقتي بتنعرض «رصيد له».
+double overpaidFor(double agreed, double paid) =>
+    paid > agreed ? paid - agreed : 0;
+
 /// إجمالي قيمة الخامات على حساب عميل (وضع «أنا هجيبها» فقط).
 double materialsTotalFor(String clientId, List<MaterialsList> lists) =>
     lists
@@ -607,8 +613,22 @@ ClientStatus clientStatus(
       materials: materials, clientId: clientId);
   if (remaining <= 0) return ClientStatus.settled;
   final today = now ?? DateTime.now();
-  for (final job in jobs) {
-    if (jobRemaining(job, payments) <= 0) continue;
+  // الدفعات العامة (بلا شغلانة) بتتخصم من أقدم شغلانة عليها متبقي — عشان
+  // عميل دفع كل حاجة بدفعة عامة ما يظهرش «متأخر» بسبب شغلانة قديمة.
+  var generalCredit = payments
+      .where((p) => p.jobId == null)
+      .fold<double>(0, (a, p) => a + toSafeMoney(p.amount));
+  final ordered = <ClientJob>[...jobs]
+    ..sort((a, b) => a.date.compareTo(b.date));
+  for (final job in ordered) {
+    var jobLeft = jobRemaining(job, payments);
+    if (jobLeft <= 0) continue;
+    if (generalCredit > 0) {
+      final used = jobLeft < generalCredit ? jobLeft : generalCredit;
+      generalCredit -= used;
+      jobLeft -= used;
+    }
+    if (jobLeft <= 0) continue;
     final date = DateTime.tryParse(job.date);
     if (date == null) continue;
     if (today.difference(date).inDays > overdueAfterDays) {
@@ -634,11 +654,16 @@ ClientStatus clientStatus(
       .fold<double>(0, (a, p) => a + toSafeMoney(p.amount));
   final remaining = monthJobs.fold<double>(
       0, (a, j) => a + jobRemaining(j, payments));
+  // الدفعات العامة اللي اتستلمت في نفس الشهر بتتخصم من المتبقي — عشان
+  // «المحصّل» و«المتبقي» في التقرير ما يتناقضوش مع بعض.
+  final generalInMonth = payments
+      .where((p) => p.jobId == null && p.date.startsWith(month))
+      .fold<double>(0, (a, p) => a + toSafeMoney(p.amount));
   return (
     jobCount: monthJobs.length,
     agreed: agreed,
     collected: collected,
-    remaining: remaining,
+    remaining: remainingFor(remaining, generalInMonth),
   );
 }
 
@@ -685,7 +710,7 @@ List<AccountClient> filterClients(
   final q = query.trim();
   return clients.where((c) {
     if (q.isNotEmpty &&
-        !c.name.contains(q) &&
+        !arabicContains(c.name, q) &&
         !c.phone.contains(q)) {
       return false;
     }

@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
+import '../../core/calculator.dart';
 import '../../core/jobs.dart';
 import '../../app/ui.dart';
 
@@ -260,12 +261,30 @@ class _NewJobFormPageState extends State<_NewJobFormPage> {
             ),
           ),
           const SizedBox(height: 8),
-          TextField(
-            controller: _start,
-            decoration: const InputDecoration(
-              labelText: 'تاريخ البدء (YYYY-MM-DD)',
-              border: OutlineInputBorder(),
+          // تاريخ البدء بمنتقي تاريخ بدل نص حر (نص غلط كان بيخفي
+          // الشغلانة من التقرير الشهري ومن حساب «متأخر»).
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: Theme.of(context).dividerColor),
             ),
+            leading: const Icon(Icons.calendar_today),
+            title: Text('تاريخ البدء: ${formatDateIso(_start.text)}'),
+            trailing: const Icon(Icons.edit, size: 18),
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: DateTime.tryParse(_start.text) ?? DateTime.now(),
+                firstDate: DateTime(2020),
+                lastDate: DateTime(2035),
+              );
+              if (picked != null && mounted) {
+                setState(() {
+                  _start.text =
+                      '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+                });
+              }
+            },
           ),
           const SizedBox(height: 8),
           Card(

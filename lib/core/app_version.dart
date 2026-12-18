@@ -4,7 +4,7 @@
 // يُحدَّث مع كل نشر، ويُستخدم في بطاقة «عن التطبيق» وفي
 // فحص التحديثات (مقارنة version.json الحي).
 const String appVersion = '1.4.6';
-const int appBuildNumber = 22;
+const int appBuildNumber = 23;
 
 /// رابط ملف الإصدار الحي على موقع التطبيق.
 const String liveVersionUrl =

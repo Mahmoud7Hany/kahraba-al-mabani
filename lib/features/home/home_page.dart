@@ -54,6 +54,19 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  /// يفتح الفصل اللي المستخدم وقف عنده.
+  Future<void> _continueFrom(String chapterId) async {
+    final volumes = await ContentService.instance.loadVolumes();
+    for (final v in volumes) {
+      for (final c in v.chapters) {
+        if (c.id == chapterId) {
+          widget.onOpenChapter(c, v.id);
+          return;
+        }
+      }
+    }
+  }
+
   void _push(Widget page) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => page),
@@ -232,60 +245,79 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
 
-        // 3) كمّل من حيث وقفت
+        // 3) كمّل من حيث وقفت — اسم الفصل هو العنوان (المستخدم يعرف
+        // بيكمّل إيه قبل ما يدوس)، والزرار تحته.
         if (lastId != null) ...<Widget>[
           const SizedBox(height: 12),
           AppCard(
             color: Ui.isDark(context)
                 ? const Color(0xFF1B2A44)
                 : AppColors.primary,
-            onTap: () async {
-              final volumes = await ContentService.instance.loadVolumes();
-              for (final v in volumes) {
-                for (final c in v.chapters) {
-                  if (c.id == lastId) {
-                    widget.onOpenChapter(c, v.id);
-                    return;
-                  }
-                }
-              }
-            },
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Icon(Icons.play_circle_fill,
-                    color: Colors.white, size: 32),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const Text(
-                        'كمّل من حيث وقفت',
-                        style: TextStyle(
-                          fontFamily: 'Cairo',
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      FutureBuilder<String>(
-                        future: ContentService.instance.chapterTitle(lastId),
-                        builder: (context, snap) => Text(
-                          snap.data ?? lastId,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: 'Cairo',
-                            color: Colors.white70,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ),
-                    ],
+                const Text(
+                  'كمّل من حيث وقفت',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    color: Colors.white70,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const TrailingChevron(color: Colors.white, size: 14),
+                const SizedBox(height: 4),
+                FutureBuilder<String>(
+                  future: ContentService.instance.chapterTitle(lastId),
+                  builder: (context, snap) => Text(
+                    snap.data ?? lastId,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => _continueFrom(lastId),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: <Widget>[
+                            Icon(Icons.play_arrow_rounded,
+                                size: 18,
+                                color: Ui.isDark(context)
+                                    ? const Color(0xFF1B2A44)
+                                    : AppColors.primary),
+                            const SizedBox(width: 6),
+                            Text(
+                              'كمّل القراءة',
+                              style: TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: Ui.isDark(context)
+                                    ? const Color(0xFF1B2A44)
+                                    : AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

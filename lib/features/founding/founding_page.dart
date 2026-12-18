@@ -82,7 +82,7 @@ class _FoundingPageState extends State<FoundingPage> {
     _stepsDone = List<bool>.filled(_plan.steps.length, false);
   }
 
-  void _saveProject() {
+  void _saveProject({bool asNew = false}) {
     // الاسم بعد trim؛ ولو فاضي يُستخدم الاسم المشتق.
     final typed = _nameController.text.trim();
     final name = typed.isEmpty
@@ -93,7 +93,7 @@ class _FoundingPageState extends State<FoundingPage> {
     // الحالية (مش القديمة) وكارت الرئيسية يعرضه فوراً.
     widget.state.setProject(_type, _rooms, _floors);
     widget.state.setWithEarthing(_withEarthing);
-    final saved = widget.state.saveProject(name: name);
+    final saved = widget.state.saveProject(name: name, asNew: asNew);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -103,9 +103,32 @@ class _FoundingPageState extends State<FoundingPage> {
     );
   }
 
-  void _usePointsEstimate() {
+  Future<void> _usePointsEstimate() async {
+    // أعداد النقط المحفوظة بتتكتب فوق — نأكد الأول.
+    if (widget.state.pointCounts.values.any((c) => c > 0)) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('تعبئة عدد النقط من المشروع؟'),
+          content: const Text(
+              'الأعداد اللي انت كاتبها في حاسبة النقط هتتستبدل بتقدير المشروع.'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('استبدل'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
     final estimate = pointsFromProject(_type, _rooms, _floors);
     estimate.forEach((id, count) => widget.state.setPointCount(id, count));
+    if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BillingPage(state: widget.state),
@@ -268,6 +291,17 @@ class _FoundingPageState extends State<FoundingPage> {
               onPressed: _saveProject,
               icon: const Icon(Icons.save),
               label: const Text('احفظ ده كمشروعي'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // نسخة جديدة بنفس المواصفات: الحفظ العادي بيحدّث المشروع
+          // النشط، والزرار ده بيعمل مشروع تاني بمعرّف جديد.
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _saveProject(asNew: true),
+              icon: const Icon(Icons.copy_all),
+              label: const Text('احفظ كنسخة جديدة'),
             ),
           ),
           const SizedBox(height: 20),

@@ -14,6 +14,7 @@ import 'app/app_state.dart';
 import 'app/theme.dart';
 import 'app/ui.dart';
 import 'core/brand.dart';
+import 'core/counts.dart';
 import 'data/content.dart';
 import 'features/work/work_page.dart';
 import 'features/home/home_page.dart';
@@ -110,7 +111,13 @@ class KahrabaApp extends StatelessWidget {
           builder: (context, child) {
             return Directionality(
               textDirection: TextDirection.rtl,
-              child: child!,
+              // حجم الخط من الإعدادات بيتطبق على التطبيق كله (قبل كده
+              // كان بيأثر على صفحة القراءة بس).
+              child: MediaQuery.withClampedTextScaling(
+                minScaleFactor: state.fontScale,
+                maxScaleFactor: state.fontScale,
+                child: child!,
+              ),
             );
           },
           home: SplashScreen(state: state),
@@ -133,7 +140,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+    Future<void>.delayed(const Duration(milliseconds: 600), () {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
@@ -191,24 +198,45 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _controller = PageController();
   int _page = 0;
 
-  static const List<(IconData, String, String)> _slides =
+  // عدّاد الموسوعة بيتقرا من volumes.json نفسه — مفيش رقم مكتوب في
+  // الكود، فأي مجلد أو فصل جديد بيظهر في الأونبوردنج من غير تعديل.
+  int _volumeCount = 0;
+  int _chapterCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    ContentService.instance.loadVolumes().then((volumes) {
+      if (!mounted) return;
+      setState(() {
+        _volumeCount = volumes.length;
+        _chapterCount =
+            volumes.fold<int>(0, (sum, v) => sum + v.chapters.length);
+      });
+    });
+  }
+
+  List<(IconData, String, String)> get _slides =>
       <(IconData, String, String)>[
-    (
-      Icons.menu_book,
-      'موسوعة كاملة',
-      '8 مجلدات و42 فصلاً، من السلامة حتى المشروعات العملية.',
-    ),
-    (
-      Icons.calculate,
-      'أدوات وحاسبات',
-      '15 حاسبة عملية للفني: أحمال، أسلاك، قواطع، تأريض، إنارة، ومقايسة.',
-    ),
-    (
-      Icons.wifi_off,
-      'شغل من غير نت',
-      'كل المحتوى والحاسبات تعمل دون إنترنت، في الموقع وفي أي مكان.',
-    ),
-  ];
+        (
+          Icons.menu_book,
+          'موسوعة كاملة',
+          _chapterCount == 0
+              ? 'مجلدات كاملة، من السلامة حتى المشروعات العملية.'
+              : '${countPhrase(_volumeCount, one: 'مجلد واحد', two: 'مجلدين', few: 'مجلدات', many: 'مجلداً')}'
+                  ' و${chaptersPhrase(_chapterCount)}، من السلامة حتى المشروعات العملية.',
+        ),
+        (
+          Icons.calculate,
+          'أدوات وحاسبات',
+          '15 حاسبة عملية للفني: أحمال، أسلاك، قواطع، تأريض، إنارة، ومقايسة.',
+        ),
+        (
+          Icons.wifi_off,
+          'شغل من غير نت',
+          'كل المحتوى والحاسبات تعمل دون إنترنت، في الموقع وفي أي مكان.',
+        ),
+      ];
 
   @override
   void dispose() {
@@ -320,6 +348,17 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int _tab = 0;
 
+  /// التبويبات اللي اتفتحت مرة واحدة على الأقل. الباقي بيتعمله
+  /// SizedBox فاضي — بدل بناء الخمس تبويبات مع بعض أول ما التطبيق يفتح.
+  final Set<int> _visitedTabs = <int>{0};
+
+  void _goToTab(int index) {
+    setState(() {
+      _tab = index;
+      _visitedTabs.add(index);
+    });
+  }
+
   void _openChapter(ChapterRef ref, String volumeId) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -359,7 +398,7 @@ class _ShellState extends State<Shell> {
       HomePage(
         state: widget.state,
         onOpenChapter: _openChapter,
-        onTab: (i) => setState(() => _tab = i),
+        onTab: (i) => _goToTab(i),
       ),
       LibraryPage(state: widget.state, onOpenChapter: _openChapter),
       // الشغل: كان اسمه «الحاسب» — بقى عملاء وفواتير وخامات وتقارير
@@ -411,7 +450,13 @@ class _ShellState extends State<Shell> {
           ),
         ],
       ),
-      body: IndexedStack(index: _tab, children: pages),
+      body: IndexedStack(
+        index: _tab,
+        children: List<Widget>.generate(
+          pages.length,
+          (i) => _visitedTabs.contains(i) ? pages[i] : const SizedBox.shrink(),
+        ),
+      ),
       // SafeArea: شريط التنقل فوق شريط نظام أندرويد ولا يتغطى به.
       bottomNavigationBar: SafeArea(
         top: false,
@@ -419,7 +464,7 @@ class _ShellState extends State<Shell> {
         // حتى لا يختفي المحدد على الخلفية الغامقة.
         child: BottomNavigationBar(
           currentIndex: _tab,
-          onTap: (i) => setState(() => _tab = i),
+          onTap: (i) => _goToTab(i),
           type: BottomNavigationBarType.fixed,
           items: const <BottomNavigationBarItem>[
             BottomNavigationBarItem(icon: Icon(Icons.home), label: 'الرئيسية'),

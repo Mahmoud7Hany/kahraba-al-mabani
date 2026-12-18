@@ -341,6 +341,36 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  /// استيراد التقدم اللي اتصدّر من «نسخ احتياطي (تصدير التقدم)»:
+  /// دمج إضافة بس — مفيش حاجة موجودة بتتمسح.
+  Future<void> _importProgress() async {
+    final text = await showDialog<String>(
+      context: context,
+      builder: (context) => const _PasteJsonDialog(),
+    );
+    if (text == null || !mounted) return;
+    try {
+      final decoded = jsonDecode(text) as Map<String, dynamic>;
+      final completed = (decoded['completed'] as List? ?? <dynamic>[])
+          .whereType<String>()
+          .toList();
+      final bookmarks = (decoded['bookmarks'] as List? ?? <dynamic>[])
+          .whereType<String>()
+          .toList();
+      widget.state.importProgress(completed: completed, bookmarks: bookmarks);
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(
+                'تم دمج التقدم: ${completed.length} فصل و${bookmarks.length} علامة')),
+      );
+    } catch (_) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('النص ده مش نسخة تقدم صحيحة')),
+      );
+    }
+  }
+
   /// استعادة من ملف: منتقي ملفات، ثم تحقق صارم من الملف قبل
   /// أي تغيير، ثم حوار تأكيد واضح (استبدال)، ثم الاستعادة.
   Future<void> _importFullBackup() async {
@@ -363,6 +393,15 @@ class _SettingsPageState extends State<SettingsPage> {
       );
       return;
     }
+    var data = parsed;
+    // عناصر يتيمة (بتشاور على عميل أو شغلانة مش موجودة): بنقول
+    // للمستخدم بالأرقام وبنسأله قبل أي حاجة — مفيش حذف صامت.
+    final orphans = countOrphans(parsed);
+    if (orphans.any) {
+      final clean = await askPruneOrphans(context, orphans);
+      if (!mounted || clean == null) return;
+      if (clean) data = pruneOrphans(parsed);
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -379,12 +418,12 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 12),
               Text(
                 'محتوى الملف:\n'
-                '• ${parsed.clients.length} عميل، ${parsed.jobs.length} شغلانة، '
-                '${parsed.payments.length} دفعة\n'
-                '• ${parsed.invoices.length} فاتورة، '
-                '${parsed.materials.length} كشف خامات\n'
-                '• حاسب الغرف: ${parsed.calcRooms.length} غرفة، '
-                '${parsed.calcItems.length} بند\n'
+                '• ${data.clients.length} عميل، ${data.jobs.length} شغلانة، '
+                '${data.payments.length} دفعة\n'
+                '• ${data.invoices.length} فاتورة، '
+                '${data.materials.length} كشف خامات\n'
+                '• حاسب الغرف: ${data.calcRooms.length} غرفة، '
+                '${data.calcItems.length} بند\n'
                 '• التقدم والعلامات والإعدادات ستُستبدل أيضاً',
               ),
               const SizedBox(height: 12),
@@ -407,15 +446,15 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    state.restoreFullBackup(parsed);
+    state.restoreFullBackup(data);
     // زامِن حقول النص مع القيم المستعادة (وإلا تفضل شايفة القديم).
     _syncControllersFromState();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'تمت الاستعادة: ${parsed.clients.length} عميل، '
-          '${parsed.invoices.length} فاتورة، '
-          '${parsed.payments.length} دفعة — كل البيانات رجعت',
+          'تمت الاستعادة: ${data.clients.length} عميل، '
+          '${data.invoices.length} فاتورة، '
+          '${data.payments.length} دفعة — كل البيانات رجعت',
         ),
       ),
     );
@@ -565,30 +604,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: state.setFontScale,
               ),
               Divider(height: 1, color: Ui.line(context)),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  'أرقام عربية هندية (١٢٣)',
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: Ui.isDark(context)
-                        ? Colors.white
-                        : const Color(0xFF0B1524),
-                  ),
-                ),
-                subtitle: Text(
-                  'الافتراضي: أرقام لاتينية (123)',
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 11.5,
-                    color: Ui.muted(context),
-                  ),
-                ),
-                value: state.arabicDigits,
-                onChanged: state.setArabicDigits,
-              ),
+              // مفتاح «أرقام عربية هندية» اتشال: كان بيظهر في الإعدادات
+              // وبس، ومفيش أي مكان في التطبيق بيقرأ القيمة — يعني كان
+              // بيوعد بحاجة مش بتتنفذ. القيمة فضلت متخزنة للتوافق مع
+              // النسخ الاحتياطية القديمة.
             ],
           ),
         ),
@@ -640,6 +659,55 @@ class _SettingsPageState extends State<SettingsPage> {
                     'يرجّع كل شيء من ملف نسخة احتياطية — يستبدل البيانات '
                     'الحالية بعد تأكيدك، والملف الغلط لا يغيّر شيئاً',
                 onTap: _importFullBackup,
+              ),
+              // تراجع عن استعادة غلط: نسخة أمان بتتحفظ تلقائياً قبل أي
+              // استعادة كاملة، والصف ده بيظهر بس لو فيه نسخة محفوظة.
+              if (state.preRestoreBackup != null)
+                _dataRow(
+                  icon: Icons.undo,
+                  tone: TileTone.green,
+                  title: 'الرجوع للنسخة اللي قبل آخر استعادة',
+                  subtitle: 'يرجّع البيانات اللي كانت موجودة قبل آخر استعادة',
+                  divider: false,
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('رجوع للنسخة السابقة؟'),
+                        content: const Text(
+                            'هيتم استبدال البيانات الحالية بالنسخة اللي كانت '
+                            'قبل آخر استعادة.'),
+                        actions: <Widget>[
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(false),
+                            child: const Text('إلغاء'),
+                          ),
+                          ElevatedButton(
+                            onPressed: () => Navigator.of(context).pop(true),
+                            child: const Text('رجوع'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !mounted) return;
+                    final ok = state.restorePreRestoreBackup();
+                    _syncControllersFromState();
+                    setState(() {});
+                    messenger.showSnackBar(
+                      SnackBar(
+                          content: Text(ok
+                              ? 'رجعت البيانات اللي قبل آخر استعادة'
+                              : 'مش قادر أرجّع النسخة — الملف تالف')),
+                    );
+                  },
+                ),
+              _dataRow(
+                icon: Icons.download_done,
+                tone: TileTone.blue,
+                title: 'استيراد التقدم',
+                subtitle: 'يلزق نص التقدم اللي اتصدّر من هنا ويدمجه',
+                onTap: _importProgress,
               ),
               _dataRow(
                 icon: Icons.backup_outlined,
@@ -912,6 +980,51 @@ class _SettingsPageState extends State<SettingsPage> {
             '© محمود — كهرباء المباني',
             style: TextStyle(fontFamily: 'Cairo', fontSize: 12),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// حوار لزق نص JSON. الكنترولر مملوك للـ State بتاع الحوار ويتكنسل
+/// في dispose بتاعه — مش بعد await showDialog (كان بيقع أثناء
+/// أنيميشن الخروج).
+class _PasteJsonDialog extends StatefulWidget {
+  const _PasteJsonDialog();
+
+  @override
+  State<_PasteJsonDialog> createState() => _PasteJsonDialogState();
+}
+
+class _PasteJsonDialogState extends State<_PasteJsonDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('استيراد التقدم'),
+      content: TextField(
+        controller: _controller,
+        maxLines: 6,
+        decoration: const InputDecoration(
+          labelText: 'نص التقدم (JSON)',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('إلغاء'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('دمج'),
         ),
       ],
     );

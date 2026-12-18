@@ -7,12 +7,17 @@ import 'package:flutter/services.dart';
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/accounts.dart';
+import '../../core/backup.dart';
 import '../../core/calculator.dart';
 import 'accounts_common.dart';
 import 'client_detail_page.dart';
 import 'payment_sheet.dart';
 import 'reports_page.dart';
 import '../../app/ui.dart';
+
+/// أول 10 حروف من نص تاريخ (yyyy-MM-dd) بلا ما ترمي لو النص أقصر.
+String _firstTen(String value) =>
+    value.length >= 10 ? value.substring(0, 10) : value;
 
 /// نوتة العملاء.
 class AccountsPage extends StatefulWidget {
@@ -27,9 +32,14 @@ class _AccountsPageState extends State<AccountsPage> {
   final TextEditingController _searchController = TextEditingController();
   ClientStatus? _statusFilter;
 
+  /// كنترولر حوار الاستيراد بيتكنسل في dispose بتاع الصفحة — مش بعد
+  /// await showDialog والحوار لسه بيتقفل (كان بيوقع used after disposed).
+  TextEditingController? _importController;
+
   @override
   void dispose() {
     _searchController.dispose();
+    _importController?.dispose();
     super.dispose();
   }
 
@@ -48,7 +58,7 @@ class _AccountsPageState extends State<AccountsPage> {
 
   Future<void> _importBackup() async {
     final state = widget.state;
-    final importController = TextEditingController();
+    final importController = _importController ??= TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -86,12 +96,8 @@ class _AccountsPageState extends State<AccountsPage> {
         ],
       ),
     );
-    if (confirmed != true) {
-      importController.dispose();
-      return;
-    }
+    if (confirmed != true) return;
     final parsed = parseAccountsBackup(importController.text);
-    importController.dispose();
     if (!mounted) return;
     if (parsed == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -100,13 +106,37 @@ class _AccountsPageState extends State<AccountsPage> {
       );
       return;
     }
+    // عناصر يتيمة في الملف اللي بيتدمج (بتشاور على عميل أو شغلانة مش
+    // موجودة فيه): بنقول للمستخدم بالأرقام وبنسأله. الدمج نفسه مش
+    // بيمسح حاجة، بس العنصر اليتيم بيدخل من غير صاحب — فالقرار له.
+    var clients = parsed.clients;
+    var jobs = parsed.jobs;
+    var payments = parsed.payments;
+    var invoices = parsed.invoices;
+    var materials = parsed.materials;
+    final upgraded = upgradeLegacyBackup(importController.text);
+    if (upgraded != null) {
+      final orphans = countOrphans(upgraded);
+      if (orphans.any) {
+        final clean = await askPruneOrphans(context, orphans);
+        if (!mounted || clean == null) return;
+        if (clean) {
+          final pruned = pruneOrphans(upgraded);
+          clients = pruned.clients;
+          jobs = pruned.jobs;
+          payments = pruned.payments;
+          invoices = pruned.invoices;
+          materials = pruned.materials;
+        }
+      }
+    }
     state.importAccountsBackup(
-      clients: parsed.clients,
-      jobs: parsed.jobs,
-      payments: parsed.payments,
+      clients: clients,
+      jobs: jobs,
+      payments: payments,
       log: parsed.log,
-      invoices: parsed.invoices,
-      materials: parsed.materials,
+      invoices: invoices,
+      materials: materials,
       calcItems: parsed.calcItems,
       calcRooms: parsed.calcRooms,
       calcMode: parsed.calcMode,
@@ -251,7 +281,7 @@ class _AccountsPageState extends State<AccountsPage> {
           if (state.accountsBackupAt != null) ...<Widget>[
             const SizedBox(height: 4),
             Text(
-              'آخر نسخة احتياطية: ${formatDateIso(state.accountsBackupAt!.substring(0, 10))}',
+              'آخر نسخة احتياطية: ${formatDateIso(_firstTen(state.accountsBackupAt!))}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
@@ -416,7 +446,7 @@ class _TrashPageState extends State<TrashPage> {
                         color: AppColors.danger),
                     title: Text(label),
                     subtitle: Text(
-                      'حُذف في ${formatDateIso(entry.deletedAt.substring(0, 10))} — '
+                      'حُذف في ${formatDateIso(_firstTen(entry.deletedAt))} — '
                       'يتبقى $daysLeft يوم للاستعادة',
                     ),
                     trailing: Row(

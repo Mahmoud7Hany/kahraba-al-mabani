@@ -118,9 +118,12 @@ void main() {
     }
   });
 
-  group('البند 4 — دروبداون «فلتر بالمجلد»', () {
+  group('البند 4 — فلاتر نطاق البحث (بدل دروبداون «فلتر بالمجلد»)', () {
+    // تعديل 18/12/2026 (المرحلة 6): البحث الموحد شال الدروبداون وحلّت
+    // محله شرائح نطاق أفقية. التست بيتأكد إن الشرائح بتترسم بلا فيض
+    // على التلات عروض، وإن مفيش استثناء.
     for (final width in <double>[360, 390, 412]) {
-      testWidgets('عرض $width — موسّع بلا فيض', (tester) async {
+      testWidgets('عرض $width — شرائح النطاق بلا فيض', (tester) async {
         final state = await _freshState();
         await _setSurface(tester, width: width);
         await tester.pumpWidget(
@@ -132,17 +135,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('فلتر بالمجلد'), findsOneWidget);
-        final dropdown = tester.widget<DropdownButton<String>>(
-          find.descendant(
-            of: find.byType(DropdownButtonFormField<String>),
-            matching: find.byType(DropdownButton<String>),
-          ),
-        );
-        expect(dropdown.isExpanded, true);
-        // فتح القائمة نفسها بلا فيض.
-        await tester.tap(find.text('كل المجلدات'));
-        await tester.pumpAndSettle();
+        expect(find.text('الكل'), findsOneWidget);
+        expect(find.text('الموسوعة'), findsOneWidget);
+        expect(find.text('فلتر بالمجلد'), findsNothing);
         expect(tester.takeException(), isNull);
       });
     }

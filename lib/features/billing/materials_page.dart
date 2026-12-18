@@ -33,6 +33,10 @@ class _MaterialsPageState extends State<MaterialsPage> {
   String _mode = 'customer';
   final TextEditingController _noteController = TextEditingController();
   final List<MaterialItem> _items = <MaterialItem>[];
+
+  /// مفتاح ثابت لكل صف خامة: بدونه حذف صف بيعمل إزاحة لنصوص الصفوف
+  /// اللي بعده (TextFormField بيحفظ حالته بالفهرس).
+  final List<String> _itemKeys = <String>[];
   bool _busy = false;
   bool _isNew = true;
 
@@ -51,6 +55,9 @@ class _MaterialsPageState extends State<MaterialsPage> {
       _mode = existing.mode;
       _noteController.text = existing.note;
       _items.addAll(existing.items);
+      for (var i = 0; i < existing.items.length; i++) {
+        _itemKeys.add(newCalcId('row'));
+      }
     }
   }
 
@@ -308,6 +315,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
             final index = entry.key;
             final item = entry.value;
             return Card(
+              key: ValueKey<String>(_itemKeys[index]),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -338,8 +346,10 @@ class _MaterialsPageState extends State<MaterialsPage> {
                         IconButton(
                           icon: const Icon(Icons.delete_outline,
                               color: AppColors.danger),
-                          onPressed: () => setState(
-                              () => _items.removeAt(index)),
+                          onPressed: () => setState(() {
+                            _items.removeAt(index);
+                            _itemKeys.removeAt(index);
+                          }),
                         ),
                       ],
                     ),
@@ -442,8 +452,10 @@ class _MaterialsPageState extends State<MaterialsPage> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: () => setState(() => _items.add(
-                  MaterialItem(name: '', qty: 1))),
+              onPressed: () => setState(() {
+                _items.add(MaterialItem(name: '', qty: 1));
+                _itemKeys.add(newCalcId('row'));
+              }),
               icon: const Icon(Icons.add),
               label: const Text('إضافة خامة'),
             ),

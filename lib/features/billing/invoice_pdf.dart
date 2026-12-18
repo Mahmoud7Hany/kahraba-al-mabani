@@ -258,8 +258,7 @@ Future<Uint8List> buildInvoiceDocumentPdf({
   final received = job == null
       ? 0.0
       : jobReceived(job.id, payments);
-  final remaining = remainingFor(agreed, received);
-  return _buildDoc(regular, bold, <pw.Widget>[
+  final remaining = remainingFor(agreed, received);  return _buildDoc(regular, bold, <pw.Widget>[
     _pdfHeader(
       regular,
       bold,
@@ -283,10 +282,14 @@ Future<Uint8List> buildInvoiceDocumentPdf({
     ],
     _totalsBlock(regular, bold, <(String, String, bool)>[
       ('إجمالي البنود', formatMoney(invoice.total, symbol: currencySymbol),
-          false),
-      ('المتفق عليه', formatMoney(agreed, symbol: currencySymbol), false),
-      ('المستلم', formatMoney(received, symbol: currencySymbol), false),
-      ('المتبقي', formatMoney(remaining, symbol: currencySymbol), true),
+          job == null),
+      // فاتورة مش مربوطة بشغلانة مفيهاش دفعات مربوطة، فما نعرضش
+      // مستلم 0 ومتبقي = الإجمالي (كان بيوهم إن العميل ما دفعش).
+      if (job != null) ...<(String, String, bool)>[
+        ('المتفق عليه', formatMoney(agreed, symbol: currencySymbol), false),
+        ('المستلم', formatMoney(received, symbol: currencySymbol), false),
+        ('المتبقي', formatMoney(remaining, symbol: currencySymbol), true),
+      ],
     ]),
     _pdfFooter(regular),
   ]);
