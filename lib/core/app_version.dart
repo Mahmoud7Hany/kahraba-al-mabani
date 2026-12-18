@@ -9,8 +9,8 @@
 // ورقم البناء إلى 22 بعد تصليح عيوب المراجعة وأخطاء الحاسبات.
 // يُحدَّث مع كل نشر، ويُستخدم في بطاقة «عن التطبيق» وفي
 // فحص التحديثات (مقارنة version.json الحي).
-const String appVersion = '1.4.13';
-const int appBuildNumber = 30;
+const String appVersion = '1.4.14';
+const int appBuildNumber = 31;
 
 /// رابط ملف الإصدار الحي على موقع التطبيق.
 const String liveVersionUrl =

@@ -57,6 +57,25 @@ String roomsPhrase(int n) => countPhrase(
       many: 'غرفة',
     );
 
+/// نقاط: «نقطة واحدة» / «نقطتين» / «3 نقاط» / «11 نقطة».
+String pointsPhrase(int n) => countPhrase(
+      n,
+      one: 'نقطة واحدة',
+      two: 'نقطتين',
+      few: 'نقاط',
+      many: 'نقطة',
+    );
+
+/// غرف متفوتَرة (اتفحصت في فاتورة محفوظة): الصفة بتتبع العدد كمان —
+/// «غرفة واحدة متفوتَرة» / «غرفتين متفوتَرتين» / «3 غرف متفوتَرة».
+String invoicedRoomsPhrase(int n) => countPhrase(
+      n,
+      one: 'غرفة واحدة متفوتَرة',
+      two: 'غرفتين متفوتَرتين',
+      few: 'غرف متفوتَرة',
+      many: 'غرفة متفوتَرة',
+    );
+
 /// أدوار: «دور واحد» / «دورين» / «3 أدوار» / «11 دور».
 String floorsPhrase(int n) => countPhrase(
       n,

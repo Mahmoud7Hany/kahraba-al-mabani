@@ -117,7 +117,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
     // لأنه كان يُكتب مرة واحدة فقط عندما يكون الحقل فارغاً).
     if (!_jobDescEdited) {
       _jobDescController.text = _kind == 'points'
-          ? 'فاتورة نقاط — $_roomsCount غرفة، $_pointsCount نقطة'
+          ? 'فاتورة نقاط — ${roomsPhrase(_roomsCount)}، ${pointsPhrase(_pointsCount)}'
           : 'فاتورة بنود — ${linesPhrase(_itemLines.length)}';
     }
   }
@@ -246,7 +246,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                       : _kind == 'points'
                           ? 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} · '
                               'الغرف المختارة: $_roomsCount · النقاط: $_pointsCount'
-                              '${_skippedInvoicedCount == 0 ? '' : ' · $_skippedInvoicedCount غرفة متفوتَرة مش داخلة الحساب'}'
+                              '${_skippedInvoicedCount == 0 ? '' : ' · ${invoicedRoomsPhrase(_skippedInvoicedCount)} مش داخلة الحساب'}'
                           : 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} · البنود: ${_itemLines.length}',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
@@ -586,7 +586,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                 ],
               ),
               subtitle: Text(
-                  'إجمالي الغرفة: ${formatMoney(roomTotal(room, state.calcItems, state.calcMode), symbol: state.currencySymbol)} — ${room.counts.values.fold<int>(0, (a, b) => a + b)} نقطة'
+                  'إجمالي الغرفة: ${formatMoney(roomTotal(room, state.calcItems, state.calcMode), symbol: state.currencySymbol)} — ${pointsPhrase(room.counts.values.fold<int>(0, (a, b) => a + b))}'
                   '${invoiced ? ' · متفوترة قبل كده — هتتحسب بس لو علّمت عليها' : ''}'),
               onChanged: (value) {
                 setState(() {

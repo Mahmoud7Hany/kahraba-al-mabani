@@ -493,7 +493,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
             ),
             if (job.linkedPoints > 0)
               Text(
-                  'مربوط بتقدير الحاسب: ${job.linkedPoints} نقطة — ${formatMoney(job.linkedTotal, symbol: state.currencySymbol)}'),
+                  'مربوط بتقدير الحاسب: ${pointsPhrase(job.linkedPoints)} — ${formatMoney(job.linkedTotal, symbol: state.currencySymbol)}'),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -531,7 +531,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                             content: Text(
-                                'تم ربط الشغلانة بتقدير الحاسب: $points نقطة — ${formatMoney(grand, symbol: state.currencySymbol)}')),
+                                'تم ربط الشغلانة بتقدير الحاسب: ${pointsPhrase(points)} — ${formatMoney(grand, symbol: state.currencySymbol)}')),
                       );
                     }
                   },

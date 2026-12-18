@@ -17,6 +17,7 @@ import '../../core/founding.dart';
 import '../../core/projects.dart';
 import '../billing/billing_page.dart';
 import '../../app/ui.dart';
+import '../../core/counts.dart';
 
 /// صفحة معالج التأسيس.
 class FoundingPage extends StatefulWidget {
@@ -394,7 +395,7 @@ class _FoundingPageState extends State<FoundingPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    'تقدير النقط لمشروعك: ${_plan.totalPoints} نقطة',
+                    'تقدير النقط لمشروعك: ${pointsPhrase(_plan.totalPoints)}',
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,

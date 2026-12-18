@@ -18,6 +18,7 @@ import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/calculator.dart';
 import 'invoice_pdf.dart';
+import '../../core/counts.dart';
 
 /// صفحة حاسب الغرف (تبويب داخل صفحة الحاسب).
 class RoomCalculatorPage extends StatefulWidget {
@@ -534,7 +535,7 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'إجمالي النقاط: $points نقطة',
+                  'إجمالي النقاط: ${pointsPhrase(points)}',
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -562,7 +563,7 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
                       .where((item) => itemQtyTotal(item.id, rooms) > 0)
                       .map((item) => ListTile(
                             title: Text(
-                              '${item.name} — ${itemQtyTotal(item.id, rooms)} نقطة',
+                              '${item.name} — ${pointsPhrase(itemQtyTotal(item.id, rooms))}',
                               style:
                                   const TextStyle(color: Colors.white),
                             ),

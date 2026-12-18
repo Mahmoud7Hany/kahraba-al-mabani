@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 import '../../app/app_state.dart';
 import '../../app/theme.dart';
 import '../../core/accounts.dart';
+import '../../core/counts.dart';
 import '../../core/billing.dart';
 import '../../core/calculator.dart';
 import '../jobs/jobs_page.dart';
@@ -415,7 +416,7 @@ class _BillingPageState extends State<BillingPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    'إجمالي النقط: $totalPoints نقطة',
+                    'إجمالي النقط: ${pointsPhrase(totalPoints)}',
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,

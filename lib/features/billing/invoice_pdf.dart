@@ -17,6 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../core/accounts.dart';
+import '../../core/counts.dart';
 import '../../core/billing.dart';
 import '../../core/calculator.dart';
 import '../../core/web_file.dart';
@@ -337,7 +338,7 @@ Future<Uint8List> buildJobInvoicePdf({
           currencySymbol: currencySymbol),
     ] else
       pw.Text(
-        'عدد النقاط المربوطة: ${job.linkedPoints} نقطة — '
+        'عدد النقاط المربوطة: ${pointsPhrase(job.linkedPoints)} — '
         'إجمالي التقدير: ${formatMoney(job.linkedTotal, symbol: currencySymbol)}',
         style: pw.TextStyle(font: regular, fontSize: 13),
       ),

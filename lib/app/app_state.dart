@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/accounts.dart';
+import '../core/counts.dart';
 import '../core/backup.dart';
 import '../core/calculator.dart';
 import '../core/jobs.dart';
@@ -1324,7 +1325,7 @@ class AppState extends ChangeNotifier {
       ..addAll(lines);
     job.linkedAt = todayIso();
     _logChange(job.clientId,
-        'رُبطت شغلانة «${job.description}» بتقدير الحاسب: $points نقطة — ${formatMoney(total, symbol: _currencySymbol)}');
+        'رُبطت شغلانة «${job.description}» بتقدير الحاسب: ${pointsPhrase(points)} — ${formatMoney(total, symbol: _currencySymbol)}');
     _save();
     notifyListeners();
   }
