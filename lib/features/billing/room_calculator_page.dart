@@ -347,9 +347,16 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
       for (final item in state.calcItems) item.name: item.id,
     };
     final existing = state.calcRooms.toList();
-    final hasUserNumbers =
-        existing.any((r) => r.counts.values.any((v) => v > 0));
-    if (existing.isNotEmpty && hasUserNumbers) {
+    // المثال بيملا قد إيه غرف؟ بعدد القوالب بس (٢) — أي غرفة زيادة بتسيب
+    // زي ما هي، عشان ما نكتبش أرقام في غرفة المستخدم ما طلبهاش (كانت
+    // الغرفة التالتة بتاخد قالب أول غرفة فتتحسب في الفاتورة بالغلط).
+    final fillCount = existing.length < _sampleTemplates.length
+        ? existing.length
+        : _sampleTemplates.length;
+    final hasUserNumbers = existing
+        .take(fillCount)
+        .any((r) => r.counts.values.any((v) => v > 0));
+    if (fillCount > 0 && hasUserNumbers) {
       final ok = await _confirmReplace();
       if (!ok || !mounted) return;
     }
@@ -373,8 +380,8 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
       fill(sala, _sampleTemplates[0]);
       fill(kitchen, _sampleTemplates[1]);
     } else {
-      for (var i = 0; i < existing.length; i++) {
-        fill(existing[i], _sampleTemplates[i % _sampleTemplates.length]);
+      for (var i = 0; i < fillCount; i++) {
+        fill(existing[i], _sampleTemplates[i]);
       }
     }
     if (!mounted) return;

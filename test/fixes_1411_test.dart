@@ -90,13 +90,38 @@ void main() {
       expect(state.calcRooms.map((r) => r.name).toList(),
           ['صالة', 'أوضة نوم', 'مطبخ'],
           reason: 'الأسماء زي ما هي');
-      // القالب الأول للتانية وهكذا: الغرفة التالتة تاخد القالب الأول تاني.
+      // القوالب ٢ بس: الأولى والقالب الأول، التانية والقالب التاني،
+      // والتالتة بتسيب فاضية زي ما هي (ما تتكتبش عليها أرقام ما طلبهاش
+      // المستخدم — كانت بتتحسب في الفاتورة بالغلط).
       expect(_countOf(state, state.calcRooms[0], 'نقطة إنارة'), 4);
       expect(_countOf(state, state.calcRooms[1], 'نقطة إنارة'), 2);
-      expect(_countOf(state, state.calcRooms[2], 'نقطة إنارة'), 4);
-      expect(_countOf(state, state.calcRooms[2], 'نقطة بريزة'), 6);
+      expect(state.calcRooms[2].counts.isEmpty, isTrue,
+          reason: 'الغرفة الزيادة ما تتلمسش');
     });
 
+
+    testWidgets('غرفة زيادة فيها أرقام المستخدم ما تتمسحش ولا تسأل',
+        (tester) async {
+      final state = await _fresh();
+      final a = state.addCalcRoom('صالة');
+      state.addCalcRoom('مطبخ');
+      final c = state.addCalcRoom('أوضة نوم');
+      final item = state.calcItems.firstWhere((i) => i.name == 'نقطة إنارة');
+      state.updateCalcRoom(CalcRoom(
+          id: c.id, name: c.name, counts: <String, int>{item.id: 9}));
+
+      await _pump(tester, state);
+      await _tapSample(tester);
+
+      expect(find.byType(AlertDialog), findsNothing,
+          reason: 'الغرفتين الأولى فاضيين فمفيش حاجة تمسح');
+      expect(state.calcRooms.length, 3);
+      expect(state.calcRooms[0].id, a.id);
+      expect(_countOf(state, state.calcRooms[0], 'نقطة إنارة'), 4);
+      expect(_countOf(state, state.calcRooms[1], 'نقطة إنارة'), 2);
+      expect(_countOf(state, state.calcRooms[2], 'نقطة إنارة'), 9,
+          reason: 'أرقام المستخدم في الغرفة التالتة زي ما هي');
+    });
     testWidgets('غرفة واحدة فاضية بتتما لا من غير سؤال', (tester) async {
       final state = await _fresh();
       final a = state.addCalcRoom('صالة');
