@@ -1,3 +1,9 @@
+// ══ invoice_pdf.dart — فواتير PDF ══
+// بيعمل إيه: يبني فواتير PDF بخط Cairo المحلي (فاتورة حاسبة، فاتورة شغلانة، فاتورة عميل، كشف خامات)، ويشاركها أو يطبعها.
+// أهم اللي جواه: buildCalculatorInvoicePdf وbuildJobInvoicePdf وbuildClientInvoicePdf وbuildMaterialsListPdf وbuildMaterialsListText وshareInvoicePdf وprintInvoicePdf وopenWhatsAppInvoice.
+// تعدّل إيه فين: شكل الفاتورة أو نصوصها أو الأعمدة: من هنا؛ الأرقام المالية من core/calculator.dart (فواصل الآلاف في groupDigits).
+// بيعتمد على: accounts.dart وbilling.dart وcalculator.dart وweb_file.dart، وبيستخدمه client_detail_page وinvoices_page.
+
 // invoice_pdf.dart — توليد فواتير PDF بخط Cairo المحلي
 // (التشكيل العربي سليم — تم التحقق منه بصرياً من ملف مولَّد).
 // فاتورة حاسب الغرف، وفاتورة شغلانة، وفاتورة عميل كامل.

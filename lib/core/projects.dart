@@ -1,3 +1,9 @@
+// ══ projects.dart — المشاريع المحفوظة ══
+// بيعمل إيه: مشروع محفوظ = نوع + غرف + أدوار + اسم + آخر تعديل، محفوظ JSON في SharedPreferences ويدخل النسخة الاحتياطية.
+// أهم اللي جواه: SavedProject وnewProjectId وdefaultProjectName وprojectsToJson.
+// تعدّل إيه فين: أي حقل جديد في المشروع: هنا + app_state + backup.dart؛ الاسم الافتراضي للمشروع في defaultProjectName.
+// بيعتمد على: core/founding.dart — وبيستخدمه app_state وprojects_page.
+
 // projects.dart — نموذج المشاريع المحفوظة (صفحة «مشاريعي»)
 // مشروع محفوظ = نوع + غرف + أدوار + اسم + آخر تعديل.
 // القائمة تُحفظ JSON في SharedPreferences (مفتاح 'savedProjects')

@@ -1,3 +1,9 @@
+// ══ model3d_engine.dart — محرك إسقاط 3D ══
+// بيعمل إيه: يحوّل مشهد ثلاثي الأبعاد (علبة توصيل وأسلاك) لإسقاط منظور ثنائي الأبعاد قابل للرسم، مع اختيار الأجزاء بالضغط.
+// أهم اللي جواه: Vec3 وFace3D وCylinder3D وProjectedFace وProjectedCylinder وJunctionBoxScene وJunctionBoxLayout وpointInPolygon.
+// تعدّل إيه فين: أي شكل أو ترتيب أجزاء في مشهد علبة التوصيل: من هنا؛ الرسم نفسه في features/models.
+// بيعتمد على: dart:math وdart:ui — وبيستخدمه models_page.
+
 // model3d_engine.dart — محرك إسقاط 3D برمجي صغير (بلا حزم خارجية).
 // يحوّل مشهداً ثلاثي الأبعاد (علبة توصيل: متوازي مستطيلات + أسلاك
 // أسطوانية) إلى إسقاط منظور ثنائي الأبعاد قابل للرسم بـ CustomPaint،

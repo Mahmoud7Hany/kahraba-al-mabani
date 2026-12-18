@@ -1,3 +1,9 @@
+// ══ calculators_page.dart — الحاسبات ══
+// بيعمل إيه: قائمة الحاسبات الـ15 وشاشة كل حاسبة (حقول إدخال، نتيجة، شرح مبسط)، مع ربط بالقوانين والفاتورة.
+// أهم اللي جواه: CalculatorsPage وCalculatorScreen و_CalculatorScreenState.
+// تعدّل إيه فين: شكل شاشة الحاسبة أو ترتيب الحقول: من هنا؛ المعادلات والحقول في core/calculators.dart (وهي المصدر).
+// بيعتمد على: core/calculators.dart وlaws.dart وfounding.dart، وbilling_page وroom_calculator_page.
+
 // calculators_page.dart — الحاسبات الـ15
 // شبكة كروت مصنفة، وشاشة لكل حاسبة: حقول إدخال، تحقق، زر حساب،
 // نتيجة كبيرة واضحة، وخطوات الحل بالأرقام، وتنبيه سلامة، ونسخ النتيجة.

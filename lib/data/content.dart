@@ -1,3 +1,9 @@
+// ══ content.dart — تحميل الموسوعة ══
+// بيعمل إيه: نماذج المحتوى (مجلد/فصل/بلوك/سؤال) وتحميله من ملفات assets/content/ وعرضه كما هو دون إعادة صياغة.
+// أهم اللي جواه: ChapterRef وVolume وContentBlock وChapter وQuizQuestion وContentService (تحميل المجلدات والفصول وعناوينها).
+// تعدّل إيه فين: محتوى الفصول نفسه في assets/content/*.json (مش هنا)؛ أي تعديل في شكل القراءة أو حقول الفصل من هذا الملف.
+// بيعتمد على: assets/content/ (volumes.json والفصول) — وبيستخدمه reader_page وquiz_page وlibrary_page والبحث.
+
 // content.dart — نماذج المحتوى وتحميله من ملفات JSON
 // المحتوى يعيش في assets/content/، والتطبيق يعرضه كما هو دون إعادة صياغة.
 // الفصول الـ39 الباقية تُضاف بنفس الـ schema من نص الموسوعة الفعلي.

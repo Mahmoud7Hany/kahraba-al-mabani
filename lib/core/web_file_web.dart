@@ -1,3 +1,9 @@
+// ══ web_file_web.dart — التنزيل والمشاركة على الويب ══
+// بيعمل إيه: تنفيذ حقيقي بـpackage:web: تنزيل عبر <a download>، ومشاركة عبر Web Share API، واختيار ملف، وطباعة PDF.
+// أهم اللي جواه: downloadFileBytes وdownloadTextFile وshareFileBytes وcanShareFile وopenUrlNewTab وprintPdfBytes وpickFileBytes وpickFileText.
+// تعدّل إيه فين: أي مشكلة في التنزيل أو المشاركة على المتصفح: هنا (لاحظ إلغاء رابط الـBlob بعد مهلة، مش فوراً).
+// بيعتمد على: package:web — وبيستخدمه web_file.dart عبر الاستيراد الشرطي.
+
 // web_file_web.dart — تنزيل ملف نصي ومشاركته على الويب (package:web).
 // التنزيل عبر <a download> بلا target=_blank (فتح تبويب جديد كان
 // يفشل التنزيل على الموبايل)، وإلغاء رابط الـ Blob بعد مهلة

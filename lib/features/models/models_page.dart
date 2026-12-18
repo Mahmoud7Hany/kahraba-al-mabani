@@ -1,3 +1,9 @@
+// ══ models_page.dart — المجسمات ══
+// بيعمل إيه: عرض المجسمات (علبة التوصيل) بثلاثة أبعاد مع تدوير وسحب واختيار الأجزاء وشرح كل جزء.
+// أهم اللي جواه: ModelPart وModel3D وisValidModel3D وModelsPage وModelCard و_JunctionBoxPainter.
+// تعدّل إيه فين: بيانات المجسم أو أجزاؤه أو نصوص الشرح: من هنا؛ محرك الإسقاط والرسم الحسابي في core/model3d_engine.dart.
+// بيعتمد على: core/model3d_engine.dart وapp/ui.dart.
+
 // models_page.dart — نماذج 3D تفاعلية (لوحة توزيع، علبة توصيل،
 // مأخذ، قاطع) — النموذج يتدوّر بالسحب (Matrix4 perspective)،
 // والضغط على أي جزء يظهر اسمه ووظيفته. بدون حزم خارجية.

@@ -1,3 +1,9 @@
+// ══ calculator.dart — منطق حاسب الغرف ══
+// بيعمل إيه: بنود الحاسبة وغرفها ونظامي التسعير (عادي/قديم)، والحسابات المالية وتنسيق الأرقام والتواريخ وبناء نص الفاتورة.
+// أهم اللي جواه: CalcItem وCalcRoom وInvoiceLine وPricingMode وeffectivePrice وroomTotal وgrandTotal وgroupDigits/formatMoney/formatDateIso/buildInvoiceText.
+// تعدّل إيه فين: بنود أو أسعار أو غرف افتراضية: من هنا (defaultCalcItems وroomSuggestions)؛ أي تغيير في شكل الأرقام المعروضة (فواصل الآلاف) في groupDigits/formatMoney بس.
+// بيعتمد على: core/billing.dart — وبيستخدمه app_state وحاسب الغرف والفواتير والبحث.
+
 // calculator.dart — منطق حاسب الغرف (دوال نقية قابلة للاختبار)
 // نظاما تسعير بزر تبديل:
 // (أ) عادي — كل النقاط بالسعر الحالي.

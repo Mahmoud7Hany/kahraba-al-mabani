@@ -1,3 +1,9 @@
+// ══ invoices_page.dart — الفواتير وكشوف الخامات ══
+// بيعمل إيه: قائمة الفواتير والكشوف مع تبويبات النوع والفترة والبحث، وسطر ملخص، وصفحة تفصيل لكل فاتورة.
+// أهم اللي جواه: InvoicesPage و_InvoiceDetailPageState وInvoiceDetailPage ودوال المشاركة/الطباعة shareInvoicePdfFor وprintMaterialsPdfFor.
+// تعدّل إيه فين: أعمدة القائمة أو الفلاتر أو سطر الملخص: من هنا؛ شكل الـPDF في invoice_pdf.dart.
+// بيعتمد على: accounts.dart وcalculator.dart وinvoice_pdf وmaterials_page وinvoice_wizard_page.
+
 // تعديل 18/12/2026: تنفيذ التصميم المعتمد لشاشة الفواتير وكشوف
 // الخامات — التبويبات بقت شريط كبسولة فوق المحتوى، «الفترة» زرار
 // واحد منظّم بدل صناديق التاريخ الفاضية، فلاتر النوع في صف لوحدها،

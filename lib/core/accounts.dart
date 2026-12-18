@@ -1,3 +1,9 @@
+// ══ accounts.dart — الطبقة المالية (عملاء وشغلانات ودفعات) ══
+// بيعمل إيه: النماذج والدوال النقية للحسابات: عميل ← شغلانات ← دفعات، والمتبقي = المتفق عليه − المستلم (مايقلّش عن صفر).
+// أهم اللي جواه: AccountClient وClientJob وAccountPayment وInvoice وMaterialsList وTrashEntry وChangeLogEntry، ودوال الحساب (agreedTotalFor / paidTotalFor / remainingFor) ودوال JSON.
+// تعدّل إيه فين: أي حقل جديد في العميل أو الشغلانة أو الدفعة: هنا في الموديل + دوال toJson/fromJson + core/backup.dart؛ أي قاعدة حساب جديدة تتكتب هنا كدالة نقية عشان تتختبر.
+// بيعتمد على: core/calculator.dart وnormalize.dart، وبيستخدمه app_state وبكل شاشات lib/features/billing.
+
 // accounts.dart — قسم «الحسابات»: الطبقة المالية فوق حاسب الغرف
 // (دوال نقية قابلة للاختبار).
 // عميل -> شغلانات (تأسيس/تشطيب/صيانة) -> دفعات (نقدي/تحويل).
