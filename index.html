@@ -32,6 +32,28 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <!-- تحديث سريع (18/12/2026): GitHub Pages بيخزّن index.html و
+       flutter_bootstrap.js عند المتصفح، فممكن الزائر يشوف نسخة قديمة.
+       السكربت ده بيسأل الـservice worker عن نسخة جديدة مع كل فتح، ولو
+       لقى: الجديد بياخد مكان القديم فوراً والصفحة بتتحدّث مرة واحدة.
+       (مش بيعمل reload في أول زيارة، ومش بيلف في حلقة.) -->
+  <script>
+    (function () {
+      if (!('serviceWorker' in navigator)) return;
+      var hadController = !!navigator.serviceWorker.controller;
+      var reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController || reloaded) return;
+        reloaded = true;
+        window.location.reload();
+      });
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (reg) reg.update();
+        }).catch(function () {});
+      });
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
