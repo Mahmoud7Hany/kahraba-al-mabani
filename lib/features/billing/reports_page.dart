@@ -274,8 +274,8 @@ class _ReportsPageState extends State<ReportsPage> {
                       icon: Icons.work_outline,
                       tone: TileTone.amber,
                       title: job.description,
-                      subtitle: '${client?.name ?? ''} • ${job.type.title}'
-                          ' • ${job.status.title}',
+                      subtitle: '${client?.name ?? ''} · ${job.type.title}'
+                          ' · ${job.status.title}',
                       amount: formatMoney(job.agreedPrice,
                           symbol: state.currencySymbol),
                       amountTone: null,
@@ -289,7 +289,7 @@ class _ReportsPageState extends State<ReportsPage> {
                       icon: Icons.payments_outlined,
                       tone: TileTone.green,
                       title: 'دفعة',
-                      subtitle: '${client?.name ?? ''} • ${payment.method.title}',
+                      subtitle: '${client?.name ?? ''} · ${payment.method.title}',
                       amount: formatMoney(payment.amount,
                           symbol: state.currencySymbol),
                       amountTone: AppColors.success,
@@ -355,7 +355,7 @@ class _ReportsPageState extends State<ReportsPage> {
                           Text('العنوان: ${selectedClient.address}'),
                         const Divider(),
                         Text(
-                            'عدد الشغلانات: ${jobs.length} • عدد الدفعات: ${payments.length}'),
+                            'عدد الشغلانات: ${jobs.length} · عدد الدفعات: ${payments.length}'),
                         Text(
                             'المتفق عليه: ${formatMoney(agreed, symbol: state.currencySymbol)}'),
                         Text(

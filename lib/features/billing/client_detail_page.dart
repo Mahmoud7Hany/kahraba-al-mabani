@@ -482,7 +482,7 @@ class _ClientDetailPageState extends State<ClientDetailPage> {
             Text(
                 '${job.type.title} — ${formatDateIso(job.date)}'),
             Text(
-              'متفق ${formatMoney(job.agreedPrice, symbol: state.currencySymbol)} • مستلم ${formatMoney(received, symbol: state.currencySymbol)} • متبقٍّ ${formatMoney(remaining, symbol: state.currencySymbol)}',
+              'متفق ${formatMoney(job.agreedPrice, symbol: state.currencySymbol)} · مستلم ${formatMoney(received, symbol: state.currencySymbol)} · متبقٍّ ${formatMoney(remaining, symbol: state.currencySymbol)}',
             ),
             if (job.linkedPoints > 0)
               Text(

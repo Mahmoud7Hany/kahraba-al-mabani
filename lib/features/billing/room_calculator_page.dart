@@ -774,7 +774,7 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
               final line = qty * price;
               final key = '${room.id}_${item.id}';
               final priceNote = mode == PricingMode.old
-                  ? (item.isNew ? 'جديد • سعر حالي' : 'متوسط')
+                  ? (item.isNew ? 'جديد · سعر حالي' : 'متوسط')
                   : '';
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
@@ -789,7 +789,7 @@ class _RoomCalculatorPageState extends State<RoomCalculatorPage> {
                                   fontWeight: FontWeight.bold)),
                           Text(
                             '${formatMoney(price, symbol: symbol)} / نقطة'
-                            '${priceNote.isNotEmpty ? ' • $priceNote' : ''}',
+                            '${priceNote.isNotEmpty ? ' · $priceNote' : ''}',
                             style:
                                 Theme.of(context).textTheme.bodySmall,
                           ),

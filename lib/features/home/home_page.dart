@@ -171,7 +171,7 @@ class _HomePageState extends State<HomePage> {
                     Text(
                       project == null
                           ? 'لم تختر نوع المشروع بعد'
-                          : '${project.title}${state.rooms > 0 ? ' — ${state.rooms} غرف' : ''}${state.floors > 1 ? ' • ${state.floors} أدوار' : ''}',
+                          : '${project.title}${state.rooms > 0 ? ' — ${state.rooms} غرف' : ''}${state.floors > 1 ? ' · ${state.floors} أدوار' : ''}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

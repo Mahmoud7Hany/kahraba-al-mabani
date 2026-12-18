@@ -50,7 +50,7 @@ const List<LawInfo> allLaws = <LawInfo>[
   LawInfo(
     id: 'ohm',
     title: 'قانون أوم والقدرة',
-    equation: 'V = I × R  •  P = V × I  •  P = I² × R',
+    equation: 'V = I × R  ·  P = V × I  ·  P = I² × R',
     what: 'القانون الأساسي اللي بيربط الجهد والتيار والمقاومة والقدرة ببعض.',
     when: 'لما تعرف أي قيمتين من التلاتة وعايز تحسب التالتة، أو تحسب قدرة جهاز.',
     how: <String>[
@@ -67,7 +67,7 @@ const List<LawInfo> allLaws = <LawInfo>[
   LawInfo(
     id: 'load-current',
     title: 'تيار الحمل (فاز واحد وثلاثة فاز)',
-    equation: 'فاز واحد: I = P / (V × PF)  •  ثلاثة فاز: I = P / (√3 × V × PF)',
+    equation: 'فاز واحد: I = P / (V × PF)  ·  ثلاثة فاز: I = P / (√3 × V × PF)',
     what: 'من قدرة الأحمال (واط) تحسب التيار (أمبير) اللي هيمشي في السلك.',
     when: 'قبل اختيار السلك والقاطع لأي حمل — أول خطوة في أي تصميم.',
     how: <String>[
@@ -94,7 +94,7 @@ const List<LawInfo> allLaws = <LawInfo>[
   LawInfo(
     id: 'wire-section',
     title: 'اختيار مقطع السلك',
-    equation: 'Iz ≥ Ib  •  وهبوط الجهد ≤ 3%',
+    equation: 'Iz ≥ Ib  ·  وهبوط الجهد ≤ 3%',
     what: 'تختار مقطع السلك المناسب بحيث يتحمل التيار من غير ما يسخن.',
     when: 'لما تمدد دائرة جديدة أو تغيّر حمل على دائرة موجودة.',
     how: <String>[
@@ -120,7 +120,7 @@ const List<LawInfo> allLaws = <LawInfo>[
   LawInfo(
     id: 'vdrop',
     title: 'هبوط الجهد',
-    equation: 'فاز واحد: VD = (2 × L × I × ρ) / A  •  ثلاثة فاز: VD = (√3 × L × I × ρ) / A',
+    equation: 'فاز واحد: VD = (2 × L × I × ρ) / A  ·  ثلاثة فاز: VD = (√3 × L × I × ρ) / A',
     what: 'الجهد اللي بيضيع في السلك نفسه بسبب طوله ومقاومته.',
     when: 'لما المسار طويل أو الحمل تقيل — لو اللمبة ضعيفة أو الجهاز مش شغال كويس.',
     how: <String>[
@@ -357,7 +357,7 @@ const List<LawInfo> allLaws = <LawInfo>[
   LawInfo(
     id: 'units',
     title: 'تحويل الوحدات',
-    equation: 'كيلوواط = واط / 1000  •  كيلوواط = حصان × 0.746',
+    equation: 'كيلوواط = واط / 1000  ·  كيلوواط = حصان × 0.746',
     what: 'تحوّل بين وحدات القدرة والمقاطع بسرعة من غير حفظ جداول.',
     when: 'لما تقرأ مواصفات جهاز بالحصان أو كتالوج سلك بـ AWG.',
     how: <String>[

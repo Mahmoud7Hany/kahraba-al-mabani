@@ -680,10 +680,10 @@ Future<bool?> askPruneOrphans(BuildContext context, BackupOrphans orphans) =>
           child: Text(
             'فيه ${orphans.total} عنصر بيتيم — بيشاور على عميل أو '
             'شغلانة مش موجودة في نفس الملف:\n'
-            '• ${orphans.jobs} شغلانة\n'
-            '• ${orphans.payments} دفعة\n'
-            '• ${orphans.invoices} فاتورة\n'
-            '• ${orphans.materials} كشف خامات\n\n'
+            '· ${orphans.jobs} شغلانة\n'
+            '· ${orphans.payments} دفعة\n'
+            '· ${orphans.invoices} فاتورة\n'
+            '· ${orphans.materials} كشف خامات\n\n'
             'لو نضفتهم: العنصر اللي عميله مش موجود بيتشال، واللي '
             'شغلانته بس هي المش موجودة يفضل من غير ربط، ومفيش مبلغ '
             'بيتشال إلا لو مفيش له صاحب خالص.',

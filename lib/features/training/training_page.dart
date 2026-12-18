@@ -533,7 +533,7 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
               title: Text(_message),
               subtitle: Text(
                 // «2 من 4» — صيغة عربية لا تتعكس.
-                'توصيلات صحيحة: ${check.correct} من ${widget.exercise.expected.length} • غلط: ${check.wrong} • ناقص: ${check.missing}'
+                'توصيلات صحيحة: ${check.correct} من ${widget.exercise.expected.length} · غلط: ${check.wrong} · ناقص: ${check.missing}'
                 '${nextStep == null ? '' : '\n$nextStep'}',
               ),
             ),
@@ -612,7 +612,7 @@ class _WireExerciseScreenState extends State<WireExerciseScreen> {
           ),
           const SizedBox(height: 12),
           const Text(
-            'الألوان: الفاز أحمر • النيوترال أزرق • الأرضي أخضر • علامة الصح للتوصيلة الصحيحة وعلامة الغلط للغلط — اضغط على أي سلك لحذفه، أو اسحب من طرف لطرف',
+            'الألوان: الفاز أحمر · النيوترال أزرق · الأرضي أخضر · علامة الصح للتوصيلة الصحيحة وعلامة الغلط للغلط — اضغط على أي سلك لحذفه، أو اسحب من طرف لطرف',
             style: TextStyle(fontStyle: FontStyle.italic),
           ),
         ],

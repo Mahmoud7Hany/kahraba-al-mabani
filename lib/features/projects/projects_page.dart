@@ -98,7 +98,7 @@ class _ProjectCard extends StatelessWidget {
     if (project.floors > 1) parts.add('${project.floors} أدوار');
     final d = project.lastModified;
     parts.add('آخر تعديل: ${d.day}/${d.month}/${d.year}');
-    return parts.join(' • ');
+    return parts.join(' · ');
   }
 
   void _open(BuildContext context) {

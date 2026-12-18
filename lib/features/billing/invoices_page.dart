@@ -594,8 +594,8 @@ class _InvoicesPageState extends State<InvoicesPage> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${formatDateIso(invoice.date)} • ${invoice.kindTitle}'
-                      ' • ${invoice.lines.length} بند',
+                      '${formatDateIso(invoice.date)} · ${invoice.kindTitle}'
+                      ' · ${invoice.lines.length} بند',
                       style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 11.5,
@@ -777,8 +777,8 @@ class _InvoicesPageState extends State<InvoicesPage> {
                                     ),
                                     const SizedBox(height: 3),
                                     Text(
-                                      '${formatDateIso(list.date)} • ${list.modeTitle}'
-                                      ' • ${list.items.length} خامة',
+                                      '${formatDateIso(list.date)} · ${list.modeTitle}'
+                                      ' · ${list.items.length} خامة',
                                       style: TextStyle(
                                         fontFamily: 'Cairo',
                                         fontSize: 11.5,
@@ -831,7 +831,7 @@ class _InvoicesPageState extends State<InvoicesPage> {
                                       children: <Widget>[
                                         Expanded(
                                           child: Text(
-                                            '• ${item.name}',
+                                            '· ${item.name}',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -1044,7 +1044,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
       if (job != null) 'الشغلانة: ${job.description}',
       '——————————',
       ...invoice.lines.map((line) =>
-          '• ${line.label}: ${line.qty} × ${formatMoney(line.unitPrice, symbol: symbol)} = ${formatMoney(line.total, symbol: symbol)}'),
+          '· ${line.label}: ${line.qty} × ${formatMoney(line.unitPrice, symbol: symbol)} = ${formatMoney(line.total, symbol: symbol)}'),
       'إجمالي البنود: ${formatMoney(invoice.total, symbol: symbol)}',
       'المتفق عليه: ${formatMoney(agreed, symbol: symbol)}',
       'المستلم: ${formatMoney(received, symbol: symbol)}',
@@ -1100,9 +1100,9 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                   const Icon(Icons.person, color: AppColors.primary),
               title: Text(client?.name ?? 'عميل محذوف'),
               subtitle: Text(
-                '${formatDateIso(invoice.date)} • ${invoice.kindTitle}'
-                '${job == null ? '' : ' • ${job.type.title} — ${job.status.title}'}'
-                '${client == null ? '' : ' • ${client.phone}'}',
+                '${formatDateIso(invoice.date)} · ${invoice.kindTitle}'
+                '${job == null ? '' : ' · ${job.type.title} — ${job.status.title}'}'
+                '${client == null ? '' : ' · ${client.phone}'}',
               ),
             ),
           ),

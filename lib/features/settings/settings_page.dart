@@ -418,13 +418,13 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 12),
               Text(
                 'محتوى الملف:\n'
-                '• ${data.clients.length} عميل، ${data.jobs.length} شغلانة، '
+                '· ${data.clients.length} عميل، ${data.jobs.length} شغلانة، '
                 '${data.payments.length} دفعة\n'
-                '• ${data.invoices.length} فاتورة، '
+                '· ${data.invoices.length} فاتورة، '
                 '${data.materials.length} كشف خامات\n'
-                '• حاسب الغرف: ${data.calcRooms.length} غرفة، '
+                '· حاسب الغرف: ${data.calcRooms.length} غرفة، '
                 '${data.calcItems.length} بند\n'
-                '• التقدم والعلامات والإعدادات ستُستبدل أيضاً',
+                '· التقدم والعلامات والإعدادات ستُستبدل أيضاً',
               ),
               const SizedBox(height: 12),
               Text(
@@ -922,7 +922,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 tone: TileTone.blue,
                 title: 'كهرباء المباني: من الصفر للاحتراف',
                 subtitle:
-                    'الإصدار $appVersion+$appBuildNumber • موسوعة تعليمية تعمل دون إنترنت',
+                    'الإصدار $appVersion+$appBuildNumber · موسوعة تعليمية تعمل دون إنترنت',
                 divider: false,
                 onTap: () {},
               ),

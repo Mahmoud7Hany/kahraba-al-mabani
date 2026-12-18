@@ -322,7 +322,7 @@ class DiagramsPage extends StatelessWidget {
               leading: Icon(Icons.palette, color: AppColors.primary),
               title: Text('ألوان الأسلاك المصرية'),
               subtitle: Text(
-                'فاز: أحمر/بني • نيوترال: أزرق • أرضي: أخضر/أصفر • تحكم: كهرماني',
+                'فاز: أحمر/بني · نيوترال: أزرق · أرضي: أخضر/أصفر · تحكم: كهرماني',
               ),
             ),
           ),

@@ -560,7 +560,7 @@ class _BillingPageState extends State<BillingPage> {
                   const SizedBox(height: 8),
                   ...agreementTerms.map((t) => Padding(
                         padding: const EdgeInsets.only(bottom: 6),
-                        child: Text('• $t', style: const TextStyle(height: 1.5)),
+                        child: Text('· $t', style: const TextStyle(height: 1.5)),
                       )),
                   const SizedBox(height: 8),
                   SizedBox(

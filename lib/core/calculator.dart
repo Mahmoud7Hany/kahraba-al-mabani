@@ -386,7 +386,7 @@ String buildInvoiceText({
             '🏠 $currentGroup (إجمالي: ${formatMoney(groupTotal, symbol: currencySymbol)})');
       }
       lines.add(
-          '• ${line.label}: ${line.qty} × ${formatMoney(line.unitPrice, symbol: currencySymbol)} = ${formatMoney(line.total, symbol: currencySymbol)}');
+          '· ${line.label}: ${line.qty} × ${formatMoney(line.unitPrice, symbol: currencySymbol)} = ${formatMoney(line.total, symbol: currencySymbol)}');
     }
   }
   lines

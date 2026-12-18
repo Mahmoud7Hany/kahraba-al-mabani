@@ -357,7 +357,7 @@ class _FoundingPageState extends State<FoundingPage> {
                   leading: const Icon(Icons.electrical_services,
                       color: AppColors.primary),
                   title: Text(c.name),
-                  subtitle: Text('قاطع ${c.breaker} • سلك ${c.wire}'),
+                  subtitle: Text('قاطع ${c.breaker} · سلك ${c.wire}'),
                 ),
               )),
           const SizedBox(height: 20),
@@ -399,7 +399,7 @@ class _FoundingPageState extends State<FoundingPage> {
                     _plan.pointEstimate.entries
                         .map((e) =>
                             '${_pointTitle(e.key)}: ${e.value}')
-                        .join(' • '),
+                        .join(' · '),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(

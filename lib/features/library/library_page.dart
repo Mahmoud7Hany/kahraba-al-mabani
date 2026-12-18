@@ -386,6 +386,12 @@ class _LibraryPageState extends State<LibraryPage> {
 }
 
 /// صفحة المجلد: قائمة فصوله والخاتمة، وزر "ابدأ من الأول".
+/// عنوان قصير لهيدر صفحة المجلد: «المجلد 1» — العنوان الكامل في الكارت.
+String _volumeHeaderTitle(Volume volume) {
+  final n = int.tryParse(volume.id.replaceAll(RegExp(r'[^0-9]'), ''));
+  return n == null ? 'المجلد' : 'المجلد $n';
+}
+
 class VolumePage extends StatelessWidget {
   const VolumePage({
     super.key,
@@ -400,7 +406,7 @@ class VolumePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: BrandAppBar(title: volume.title, showBack: true),
+      appBar: BrandAppBar(title: _volumeHeaderTitle(volume), showBack: true),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: <Widget>[
@@ -421,7 +427,7 @@ class VolumePage extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '${volume.chapters.length} فصول • مدة قراءة تقديرية ${volume.chapters.length * 9} دقيقة',
+                    '${chaptersPhrase(volume.chapters.length)} · مدة قراءة تقديرية ${volume.chapters.length * 9} دقيقة',
                     style: const TextStyle(color: Colors.white70),
                   ),
                   const SizedBox(height: 12),

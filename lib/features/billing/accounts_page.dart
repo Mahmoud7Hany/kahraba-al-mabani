@@ -347,7 +347,7 @@ class _AccountsPageState extends State<AccountsPage> {
                   children: <Widget>[
                     Text(client.phone.isEmpty ? 'بلا تليفون' : client.phone),
                     Text(
-                      'الحركات: $moves • المقدم المستلم: ${formatMoney(paid, symbol: state.currencySymbol)}',
+                      'الحركات: $moves · المقدم المستلم: ${formatMoney(paid, symbol: state.currencySymbol)}',
                     ),
                   ],
                 ),

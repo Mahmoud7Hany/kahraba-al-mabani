@@ -263,7 +263,7 @@ class _ReferencesPageState extends State<ReferencesPage> {
               const SizedBox(height: 8),
               AppCard(
                 child: Text(
-                  '1.5 مم² ← 16 أمبير • 2.5 مم² ← 21 أمبير • 4 مم² ← 28 أمبير • 6 مم² ← 36 أمبير • 10 مم² ← 50 أمبير • 16 مم² ← 66 أمبير • 25 مم² ← 88 أمبير • 35 مم² ← 110 أمبير',
+                  '1.5 مم² ← 16 أمبير · 2.5 مم² ← 21 أمبير · 4 مم² ← 28 أمبير · 6 مم² ← 36 أمبير · 10 مم² ← 50 أمبير · 16 مم² ← 66 أمبير · 25 مم² ← 88 أمبير · 35 مم² ← 110 أمبير',
                   style: TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 12.5,

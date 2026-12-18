@@ -196,8 +196,8 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                   _step == 0
                       ? 'اختار العميل، وبعدها الإجمالي هيظهر هنا'
                       : _kind == 'points'
-                          ? 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} • الغرف: $_roomsCount • النقاط: $_pointsCount'
-                          : 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} • البنود: ${_itemLines.length}',
+                          ? 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} · الغرف: $_roomsCount · النقاط: $_pointsCount'
+                          : 'إجمالي الشغل: ${formatMoney(_linesTotal, symbol: state.currencySymbol)} · البنود: ${_itemLines.length}',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                   textAlign: TextAlign.center,
                 ),
@@ -672,7 +672,7 @@ class _InvoiceWizardPageState extends State<InvoiceWizardPage> {
                 ),
                 if (_kind == 'points')
                   Text(
-                      'الغرف: $_roomsCount • النقاط: $_pointsCount • النظام: ${state.calcMode.title}'),
+                      'الغرف: $_roomsCount · النقاط: $_pointsCount · النظام: ${state.calcMode.title}'),
                 if (_kind == 'items')
                   Text('عدد البنود: ${_itemLines.length}'),
               ],

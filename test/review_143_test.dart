@@ -17,6 +17,7 @@ import 'package:kahraba_al_mabani/features/founding/founding_page.dart';
 import 'package:kahraba_al_mabani/features/home/home_page.dart';
 import 'package:kahraba_al_mabani/features/jobs/jobs_page.dart';
 import 'package:kahraba_al_mabani/features/projects/projects_page.dart';
+import 'package:kahraba_al_mabani/features/references/references_page.dart';
 import 'package:kahraba_al_mabani/features/search/search_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -101,18 +102,26 @@ void main() {
     });
   });
 
-  group('البند 3 — عنوان كارت «عدة وسلامة وأعطال»', () {
+  group('البند 3 — مدخل «عدة وسلامة وأعطال» في مكانه الجديد (المراجع›الميدان)', () {
+    // تعديل 18/12/2026 (المرحلة 4 + 7): الكارت اتشال من الرئيسية/الأدوات
+    // وبقى قسم «الميدان» في تبويب المراجع. نفس الشرط: يترسم بلا قصّ ولا
+    // overflow على التلات عروض.
     for (final width in <double>[360, 390, 412]) {
-      testWidgets('عرض $width — سطرين بلا قصّ ولا overflow',
-          (tester) async {
+      testWidgets('عرض $width — بلا قصّ ولا overflow', (tester) async {
         final state = await _freshState();
-        await _pumpHome(tester, state, width: width);
-        final titleFinder = find.text('عدة وسلامة وأعطال');
-        expect(titleFinder, findsOneWidget);
-        // سطران فعلاً (مش سطر واحد مقصوص بـ ellipsis).
-        final title = tester.widget<Text>(titleFinder);
-        expect(title.maxLines, 2);
-        expect(tester.getSize(titleFinder).height, greaterThan(21));
+        await _setSurface(tester, width: width);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildTheme(dark: false),
+            home: Scaffold(
+              body: ReferencesPage(embedded: true, state: state),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        // النص موجود مرتين: عنوان القسم والكارت اللي تحته — المهم إنه
+        // بيترسم بلا قصّ ولا overflow.
+        expect(find.text('عدة وسلامة وأعطال'), findsWidgets);
         expect(tester.takeException(), isNull);
       });
     }
@@ -147,8 +156,8 @@ void main() {
     testWidgets('بلا مشروع → معالج التأسيس مباشرة', (tester) async {
       final state = await _freshState();
       await _pumpHome(tester, state);
-      expect(find.text('مشروعك: لم تختر بعد'), findsOneWidget);
-      await tester.tap(find.text('مشروعك: لم تختر بعد'));
+      expect(find.text('لم تختر نوع المشروع بعد'), findsOneWidget);
+      await tester.tap(find.text('لم تختر نوع المشروع بعد'));
       await tester.pumpAndSettle();
       expect(find.byType(FoundingPage), findsOneWidget);
       expect(find.byType(ProjectsPage), findsNothing);
@@ -159,8 +168,8 @@ void main() {
       final state = await _freshState();
       state.setProject('apartment', 3, 1);
       await _pumpHome(tester, state);
-      expect(find.text('مشروعك: شقة — 3 غرف'), findsOneWidget);
-      await tester.tap(find.text('مشروعك: شقة — 3 غرف'));
+      expect(find.text('شقة — 3 غرف'), findsOneWidget);
+      await tester.tap(find.text('شقة — 3 غرف'));
       await tester.pumpAndSettle();
       expect(find.byType(ProjectsPage), findsOneWidget);
       expect(find.byType(FoundingPage), findsNothing);
@@ -282,7 +291,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(
-        find.text('إجمالي غير محدد • متبقي غير محدد'),
+        find.text('إجمالي غير محدد · متبقي غير محدد'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

@@ -388,7 +388,7 @@ Future<Uint8List> buildClientInvoicePdf({
         pw.Padding(
           padding: const pw.EdgeInsets.only(bottom: 4),
           child: pw.Text(
-            '• ${job.description} — ${job.type.title} — '
+            '· ${job.description} — ${job.type.title} — '
             '${formatDateIso(job.date)} — ${job.status.title}: '
             'متفق ${formatMoney(job.agreedPrice, symbol: currencySymbol)}، مستلم '
             '${formatMoney(jobReceived(job.id, payments), symbol: currencySymbol)}، متبقٍّ '
@@ -416,7 +416,7 @@ Future<Uint8List> buildClientInvoicePdf({
         pw.Padding(
           padding: const pw.EdgeInsets.only(bottom: 4),
           child: pw.Text(
-            '• كشف ${formatDateIso(list.date)}: '
+            '· كشف ${formatDateIso(list.date)}: '
             '${formatMoney(list.total, symbol: currencySymbol)}',
             style: pw.TextStyle(font: regular, fontSize: 12),
           ),
@@ -437,7 +437,7 @@ Future<Uint8List> buildClientInvoicePdf({
         pw.Padding(
           padding: const pw.EdgeInsets.only(bottom: 4),
           child: pw.Text(
-            '• ${formatDateIso(payment.date)} — '
+            '· ${formatDateIso(payment.date)} — '
             '${formatMoney(payment.amount, symbol: currencySymbol)} — ${payment.method.title}'
             '${payment.note.isNotEmpty ? ' — ${payment.note}' : ''}',
             style: pw.TextStyle(font: regular, fontSize: 12),
@@ -575,9 +575,9 @@ String buildMaterialsListText({
       final brand = item.brand.isEmpty ? '' : ' (${item.brand})';
       if (list.isSupplier) {
         lines.add(
-            '• ${item.name}$brand: ${item.qty} × ${formatMoney(item.unitPrice ?? 0, symbol: currencySymbol)} = ${formatMoney(item.total, symbol: currencySymbol)}');
+            '· ${item.name}$brand: ${item.qty} × ${formatMoney(item.unitPrice ?? 0, symbol: currencySymbol)} = ${formatMoney(item.total, symbol: currencySymbol)}');
       } else {
-        lines.add('• ${item.name}$brand: ${item.qty}');
+        lines.add('· ${item.name}$brand: ${item.qty}');
       }
     }
     if (list.isSupplier) {
@@ -664,7 +664,7 @@ String buildJobInvoiceText({
   if (job.linkedLines.isNotEmpty) {
     for (final line in job.linkedLines) {
       lines.add(
-          '• ${line.label}: ${line.qty} × ${formatMoney(line.unitPrice, symbol: currencySymbol)} = ${formatMoney(line.total, symbol: currencySymbol)}');
+          '· ${line.label}: ${line.qty} × ${formatMoney(line.unitPrice, symbol: currencySymbol)} = ${formatMoney(line.total, symbol: currencySymbol)}');
     }
     lines.add('——————————');
   } else if (job.linkedPoints > 0) {
@@ -704,7 +704,7 @@ String buildClientInvoiceText({
   } else {
     for (final job in jobs) {
       lines.add(
-          '• ${job.description} — ${job.type.title} — ${formatDateIso(job.date)} — ${job.status.title}: متفق ${formatMoney(job.agreedPrice, symbol: currencySymbol)}، مستلم ${formatMoney(jobReceived(job.id, payments), symbol: currencySymbol)}، متبقٍّ ${formatMoney(jobRemaining(job, payments), symbol: currencySymbol)}');
+          '· ${job.description} — ${job.type.title} — ${formatDateIso(job.date)} — ${job.status.title}: متفق ${formatMoney(job.agreedPrice, symbol: currencySymbol)}، مستلم ${formatMoney(jobReceived(job.id, payments), symbol: currencySymbol)}، متبقٍّ ${formatMoney(jobRemaining(job, payments), symbol: currencySymbol)}');
     }
   }
   lines.add('الدفعات:');
@@ -713,7 +713,7 @@ String buildClientInvoiceText({
   } else {
     for (final payment in payments) {
       lines.add(
-          '• ${formatDateIso(payment.date)} — ${formatMoney(payment.amount, symbol: currencySymbol)} — ${payment.method.title}${payment.note.isNotEmpty ? ' — ${payment.note}' : ''}');
+          '· ${formatDateIso(payment.date)} — ${formatMoney(payment.amount, symbol: currencySymbol)} — ${payment.method.title}${payment.note.isNotEmpty ? ' — ${payment.note}' : ''}');
     }
   }
   lines

@@ -75,7 +75,7 @@ class JobsPage extends StatelessWidget {
                           : '${job.typeTitle} — ${job.customerName}',
                     ),
                     subtitle: Text(
-                      'إجمالي ${job.totalPriceText} • متبقي ${job.remainingText}',
+                      'إجمالي ${job.totalPriceText} · متبقي ${job.remainingText}',
                     ),
                     trailing: const TrailingChevron(size: 16),
                     onTap: () => Navigator.of(context).push(
@@ -114,7 +114,7 @@ class _NewJobTypePage extends StatelessWidget {
                   leading: const Icon(Icons.work, color: AppColors.primary),
                   title: Text(type.title),
                   subtitle: Text(
-                    '${type.desc} • مدة تقديرية ${type.defaultDays} أيام',
+                    '${type.desc} · مدة تقديرية ${type.defaultDays} أيام',
                   ),
                   trailing: const TrailingChevron(size: 16),
                   onTap: () => Navigator.of(context).push(
@@ -466,7 +466,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                   Text('الزبون: ${job.customerName.isEmpty ? '—' : job.customerName}'),
                   Text('التليفون: ${job.phone.isEmpty ? '—' : job.phone}'),
                   Text('العنوان: ${job.address.isEmpty ? '—' : job.address}'),
-                  Text('البدء: ${job.startDate.isEmpty ? '—' : job.startDate} • المدة: ${job.durationDays} أيام'),
+                  Text('البدء: ${job.startDate.isEmpty ? '—' : job.startDate} · المدة: ${job.durationDays} أيام'),
                 ],
               ),
             ),
