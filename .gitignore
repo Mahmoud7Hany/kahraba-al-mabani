@@ -41,3 +41,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# ملفات محلية/مولّدة ما تترفعش
+android/local.properties
+*.iml
